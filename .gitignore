@@ -1,0 +1,27 @@
+# Unity
+LAST_FRONTIER/[Ll]ibrary/
+LAST_FRONTIER/[Tt]emp/
+LAST_FRONTIER/[Oo]bj/
+LAST_FRONTIER/[Bb]uild/
+LAST_FRONTIER/[Bb]uilds/
+LAST_FRONTIER/[Ll]ogs/
+LAST_FRONTIER/[Uu]ser[Ss]ettings/
+LAST_FRONTIER/[Mm]emoryCaptures/
+LAST_FRONTIER/[Rr]ecordings/
+LAST_FRONTIER/.vs/
+LAST_FRONTIER/.idea/
+LAST_FRONTIER/*.csproj
+LAST_FRONTIER/*.sln
+LAST_FRONTIER/*.apk
+LAST_FRONTIER/*.aab
+LAST_FRONTIER/*.keystore
+LAST_FRONTIER/*.unitypackage
+# Contenido regenerable por "Last Frontier > 2. Generar mundo y escenas" (pesado)
+LAST_FRONTIER/Assets/Art/Generated/
+LAST_FRONTIER/Assets/Art/Generated.meta
+LAST_FRONTIER/Assets/Environment/Generated/
+LAST_FRONTIER/Assets/Environment/Generated.meta
+# Herramientas .NET
+Tools/**/bin/
+Tools/**/obj/
+.DS_Store

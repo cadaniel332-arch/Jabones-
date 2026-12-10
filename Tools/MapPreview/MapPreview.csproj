@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Vista previa del mapa "Tierra Verde" fuera de Unity: valida el relieve, el lago, los ríos y los senderos
+       usando el mismo IslandLayout.cs del proyecto. Uso: dotnet run -c Release (argumento: salida.ppm) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <NoWarn>CS0660;CS0661</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../LAST_FRONTIER/Assets/Scripts/Editor/IslandLayout.cs" />
+  </ItemGroup>
+</Project>
