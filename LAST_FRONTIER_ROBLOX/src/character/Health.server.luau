@@ -1,0 +1,2 @@
+-- Vacío a propósito: reemplaza el script "Health" de Roblox para que la vida NO se regenere sola.
+-- En Last Frontier la vida sube o baja según el hambre, la sed y el frío (ver ServerScriptService.LF.Game).

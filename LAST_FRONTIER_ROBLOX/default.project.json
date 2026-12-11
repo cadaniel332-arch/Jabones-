@@ -1,0 +1,73 @@
+{
+  "name": "LastFrontier",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "LF": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "LF": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$properties": {
+        "CameraMaxZoomDistance": 60,
+        "CharacterWalkSpeed": 12,
+        "CharacterJumpPower": 45,
+        "CharacterMaxSlopeAngle": 70
+      },
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "LF": {
+          "$path": "src/client"
+        }
+      },
+      "StarterCharacterScripts": {
+        "$className": "StarterCharacterScripts",
+        "Health": {
+          "$path": "src/character/Health.server.luau"
+        }
+      }
+    },
+    "Players": {
+      "$className": "Players",
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "StreamingEnabled": false,
+        "Gravity": 196.2
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "ClockTime": 7,
+        "Brightness": 2.2,
+        "GlobalShadows": true,
+        "OutdoorAmbient": [
+          0.55,
+          0.57,
+          0.6
+        ],
+        "Ambient": [
+          0.3,
+          0.3,
+          0.32
+        ]
+      }
+    },
+    "SoundService": {
+      "$className": "SoundService"
+    }
+  }
+}

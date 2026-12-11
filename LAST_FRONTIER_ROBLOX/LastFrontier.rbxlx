@@ -1,0 +1,3410 @@
+<roblox version="4">
+  <Item class="Lighting" referent="0">
+    <Properties>
+      <string name="Name">Lighting</string>
+      <Color3 name="Ambient">
+        <R>0.3</R>
+        <G>0.3</G>
+        <B>0.32</B>
+      </Color3>
+      <float name="Brightness">2.2</float>
+      <float name="ClockTime">7</float>
+      <bool name="GlobalShadows">true</bool>
+      <Color3 name="OutdoorAmbient">
+        <R>0.55</R>
+        <G>0.57</G>
+        <B>0.6</B>
+      </Color3>
+    </Properties>
+  </Item>
+  <Item class="Players" referent="1">
+    <Properties>
+      <string name="Name">Players</string>
+      <bool name="CharacterAutoLoads">false</bool>
+    </Properties>
+  </Item>
+  <Item class="ReplicatedStorage" referent="2">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="3">
+      <Properties>
+        <string name="Name">LF</string>
+      </Properties>
+      <Item class="ModuleScript" referent="4">
+        <Properties>
+          <string name="Name">Config</string>
+          <string name="Source"><![CDATA[--!nonstrict
+-- LAST FRONTIER · Tierra Verde (versión Roblox)
+-- Ajustes generales. Todas las distancias del mapa están en METROS y se pasan a studs con S.
+local Config = {}
+
+Config.S = 2.5 -- studs por metro (un personaje R6 mide ~5.4 studs ≈ 2 m)
+Config.DAY_SECONDS = 600 -- un día completo de juego dura 10 minutos
+Config.WALK = 12
+Config.RUN = 20
+Config.SAVE_KEY = "LastFrontier_TierraVerde_v1"
+
+-- Si subes la cara del personaje a Roblox (Creator Hub > Decals) pon aquí su id, por ejemplo "rbxassetid://123456".
+-- Vacío = la cara se dibuja con piezas de interfaz (cejas, ojos y barba de candado).
+Config.FACE_DECAL = ""
+
+-- Colores del personaje (hoja de bloques del usuario)
+Config.CHAR = {
+	skin = Color3.fromRGB(204, 131, 78),
+	shirt = Color3.fromRGB(255, 210, 31),
+	black = Color3.fromRGB(27, 23, 20),
+	pants = Color3.fromRGB(163, 24, 42),
+	pantsDark = Color3.fromRGB(138, 18, 34),
+	white = Color3.fromRGB(241, 239, 233),
+	hair = {
+		Color3.fromRGB(42, 26, 18),
+		Color3.fromRGB(58, 38, 29),
+		Color3.fromRGB(33, 21, 15),
+		Color3.fromRGB(74, 50, 38),
+	},
+}
+
+return Config
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="5">
+        <Properties>
+          <string name="Name">Items</string>
+          <string name="Source"><![CDATA[--!nonstrict
+-- Objetos, recetas, misiones y lugares de Tierra Verde (igual que la versión web).
+local Items = {}
+
+Items.ITEMS = {
+	madera = { n = "Madera" },
+	piedra = { n = "Piedra" },
+	fibra = { n = "Fibra de maguey" },
+	jocote = { n = "Jocotes", eat = { f = 8, w = 4 }, d = "Hambre +8, sed +4" },
+	elote = { n = "Elote", eat = { f = 12 }, d = "Hambre +12. Ásalo en una fogata." },
+	asado = { n = "Elote asado", eat = { f = 30, hp = 6 }, d = "Hambre +30, salud +6" },
+	agua = { n = "Agua dulce", drink = 30, d = "Sed +30" },
+	hacha = { n = "Hacha de piedra", d = "Talas y cortas el doble" },
+	pico = { n = "Pico de piedra", d = "Picas el doble de piedra" },
+	jicara = { n = "Jícara", d = "Llevas hasta 4 de agua dulce" },
+	antorcha = { n = "Antorcha", d = "Luz y calor por 3 minutos" },
+	fogata = { n = "Fogata", d = "Colócala para calentarte y asar elotes" },
+	refugio = { n = "Refugio", d = "Colócalo para dormir, guardar y reaparecer" },
+}
+Items.ORDER = { "madera", "piedra", "fibra", "jocote", "elote", "asado", "agua", "antorcha", "fogata", "refugio", "hacha", "pico", "jicara" }
+
+-- colores de los iconos del inventario
+Items.COLOR = {
+	madera = Color3.fromRGB(154, 106, 58), piedra = Color3.fromRGB(156, 152, 143), fibra = Color3.fromRGB(134, 184, 150),
+	jocote = Color3.fromRGB(232, 162, 31), elote = Color3.fromRGB(240, 210, 90), asado = Color3.fromRGB(201, 138, 46),
+	agua = Color3.fromRGB(85, 180, 234), hacha = Color3.fromRGB(168, 164, 155), pico = Color3.fromRGB(168, 164, 155),
+	jicara = Color3.fromRGB(138, 90, 46), antorcha = Color3.fromRGB(245, 155, 44), fogata = Color3.fromRGB(242, 120, 44),
+	refugio = Color3.fromRGB(180, 154, 92),
+}
+
+Items.RECIPES = {
+	{ id = "hacha", req = { madera = 3, piedra = 2, fibra = 2 }, one = true },
+	{ id = "pico", req = { madera = 3, piedra = 3, fibra = 2 }, one = true },
+	{ id = "jicara", req = { madera = 2, fibra = 1 }, one = true },
+	{ id = "antorcha", req = { madera = 1, fibra = 1 } },
+	{ id = "fogata", req = { madera = 5, piedra = 4 } },
+	{ id = "refugio", req = { madera = 12, fibra = 6, piedra = 4 } },
+}
+Items.REQ_ORDER = { "madera", "piedra", "fibra" }
+
+-- id, nombre, tipo, x, z, radio de descubrimiento (metros)
+Items.POIS = {
+	{ "volcan", "Volcán Aurora", "volcano", -20, -215, 125 },
+	{ "nuboso", "Bosque Nuboso", "forest", -175, -150, 80 },
+	{ "villa", "Villa Abandonada", "settle", -250, -55, 55 },
+	{ "aldea", "Aldea Rural", "settle", -265, 120, 65 },
+	{ "lago", "Lago Esperanza", "lake", 20, -10, 125 },
+	{ "cascada", "Cascada Escondida", "fall", 242, -150, 45 },
+	{ "ruinas", "Ruinas Mayas", "ruins", 255, -20, 55 },
+	{ "cueva", "Cueva del Eco", "cave", 232, 172, 35 },
+	{ "rio", "Río Claro", "river", 97, 140, 45 },
+	{ "avion", "Restos del accidente", "camp", -70, 75, 30 },
+}
+
+local function cnt(S, id)
+	return S.inv[id] or 0
+end
+local function discCount(S)
+	local n = 0
+	for _ in pairs(S.disc) do
+		n += 1
+	end
+	return n
+end
+Items.discCount = discCount
+local function placedHas(S, k)
+	for _, p in ipairs(S.placed) do
+		if p.k == k then
+			return true
+		end
+	end
+	return false
+end
+
+-- misiones: texto, condición y progreso (se calculan con el estado del jugador S)
+Items.QUESTS = {
+	{ t = "Abre la caja de suministros junto al avión", ok = function(S) return S.crate end },
+	{ t = "Recoge 5 de madera de los árboles", ok = function(S) return (S.got.madera or 0) >= 5 end,
+		pr = function(S) return math.min(5, S.got.madera or 0) .. "/5" end },
+	{ t = "Corta 3 de fibra de maguey (plantas azuladas)", ok = function(S) return (S.got.fibra or 0) >= 3 end,
+		pr = function(S) return math.min(3, S.got.fibra or 0) .. "/3" end },
+	{ t = "Fabrica un hacha de piedra en la mochila", ok = function(S) return cnt(S, "hacha") > 0 end },
+	{ t = "Bebe agua dulce del lago, un río o el pozo", ok = function(S) return S.q.drank == true end },
+	{ t = "Fabrica y coloca una fogata", ok = function(S) return placedHas(S, "fogata") end },
+	{ t = "Construye un refugio y duerme en él", ok = function(S) return S.q.slept == true end },
+	{ t = "Descubre los 10 lugares de Tierra Verde", ok = function(S) return discCount(S) >= 10 end,
+		pr = function(S) return discCount(S) .. "/10" end },
+}
+
+function Items.currentQuest(S)
+	for _, q in ipairs(Items.QUESTS) do
+		if not q.ok(S) then
+			return q
+		end
+	end
+	return nil
+end
+
+function Items.canCraft(S, r)
+	if r.one and cnt(S, r.id) > 0 then
+		return false
+	end
+	for k, v in pairs(r.req) do
+		if cnt(S, k) < v then
+			return false
+		end
+	end
+	return true
+end
+
+function Items.fresh()
+	return {
+		v = 1, hp = 100, food = 85, water = 75, en = 100, inv = {}, got = {}, disc = {}, placed = {},
+		spawn = nil, crate = false, q = {}, won = false, torch = 0,
+	}
+end
+
+return Items
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="6">
+        <Properties>
+          <string name="Name">Layout</string>
+          <string name="Source"><![CDATA[--!nonstrict
+-- Isla de Tierra Verde: alturas, ríos, senderos y tipos de suelo (en metros).
+-- Es la misma isla que la versión web: mismas fórmulas y misma semilla.
+local Noise = require(script.Parent.Noise)
+
+local Layout = {}
+local fbm = Noise.fbm
+local sqrt, min, max, floor = math.sqrt, math.min, math.max, math.floor
+
+local function hyp(a, b)
+	return sqrt(a * a + b * b)
+end
+local function clamp(v, a, b)
+	return v < a and a or (v > b and b or v)
+end
+local function lerp(a, b, t)
+	return a + (b - a) * t
+end
+local function sstep(a, b, x)
+	local t = clamp((x - a) / (b - a), 0, 1)
+	return t * t * (3 - 2 * t)
+end
+Layout.hyp, Layout.clamp, Layout.lerp, Layout.sstep = hyp, clamp, lerp, sstep
+
+-- puntos importantes (x este, z sur)
+local VOLC, CLOUD, VILLA, VILLAGE = { -20, -225 }, { -175, -150 }, { -250, -55 }, { -265, 120 }
+local LAKE, MESA, POOL, RUINS = { 20, -10 }, { 238, -205 }, { 242, -146 }, { 255, -20 }
+local CAVEH, CAVE, CRASH, SPAWN, LOOK = { 275, 180 }, { 232, 172 }, { -70, 75 }, { -58, 92 }, { 22, -118 }
+Layout.VOLC, Layout.CLOUD, Layout.VILLA, Layout.VILLAGE = VOLC, CLOUD, VILLA, VILLAGE
+Layout.LAKE, Layout.MESA, Layout.POOL, Layout.RUINS = LAKE, MESA, POOL, RUINS
+Layout.CAVEH, Layout.CAVE, Layout.CRASH, Layout.SPAWN, Layout.LOOK = CAVEH, CAVE, CRASH, SPAWN, LOOK
+
+function Layout.lakeM(x, z)
+	local dx, dz = (x - LAKE[1]) / 105, (z - LAKE[2]) / 66
+	return sqrt(dx * dx + dz * dz)
+end
+local lakeM = Layout.lakeM
+
+-- líneas suaves (ríos y senderos)
+local function chaikin(p, it)
+	for _ = 1, it do
+		local q = { p[1] }
+		for i = 1, #p - 1 do
+			local a, b = p[i], p[i + 1]
+			table.insert(q, { a[1] * 0.75 + b[1] * 0.25, a[2] * 0.75 + b[2] * 0.25 })
+			table.insert(q, { a[1] * 0.25 + b[1] * 0.75, a[2] * 0.25 + b[2] * 0.75 })
+		end
+		table.insert(q, p[#p])
+		p = q
+	end
+	return p
+end
+local function resample(p, step)
+	local o = { { p[1][1], p[1][2] } }
+	local acc = 0
+	for i = 1, #p - 1 do
+		local a, b = p[i], p[i + 1]
+		local L = hyp(b[1] - a[1], b[2] - a[2])
+		if L >= 1e-6 then
+			local t = step - acc
+			while t <= L do
+				table.insert(o, { a[1] + (b[1] - a[1]) * t / L, a[2] + (b[2] - a[2]) * t / L })
+				t += step
+			end
+			acc = L - (t - step)
+		end
+	end
+	local e, l = p[#p], o[#o]
+	if hyp(e[1] - l[1], e[2] - l[2]) > step * 0.3 then
+		table.insert(o, { e[1], e[2] })
+	end
+	return o
+end
+local function mkLine(pts, step)
+	local p = resample(chaikin(pts, 3), step)
+	local cum = { 0 }
+	local x0, x1, z0, z1 = 1e9, -1e9, 1e9, -1e9
+	for i = 1, #p do
+		if i > 1 then
+			cum[i] = cum[i - 1] + hyp(p[i][1] - p[i - 1][1], p[i][2] - p[i - 1][2])
+		end
+		x0, x1 = min(x0, p[i][1]), max(x1, p[i][1])
+		z0, z1 = min(z0, p[i][2]), max(z1, p[i][2])
+	end
+	return { p = p, cum = cum, len = cum[#cum], x0 = x0, x1 = x1, z0 = z0, z1 = z1 }
+end
+Layout.mkLine = mkLine
+
+-- distancia de (x,z) a la línea: devuelve d y t (0..1 a lo largo), o nil si está lejos
+local function near(L, x, z, m)
+	if x < L.x0 - m or x > L.x1 + m or z < L.z0 - m or z > L.z1 + m then
+		return nil
+	end
+	local bd, bs = 1e18, 0
+	local p = L.p
+	for i = 1, #p - 1 do
+		local ax, az = p[i][1], p[i][2]
+		local bx, bz = p[i + 1][1] - ax, p[i + 1][2] - az
+		local l2 = bx * bx + bz * bz
+		if l2 == 0 then
+			l2 = 1
+		end
+		local t = clamp(((x - ax) * bx + (z - az) * bz) / l2, 0, 1)
+		local dx, dz = x - ax - bx * t, z - az - bz * t
+		local d = dx * dx + dz * dz
+		if d < bd then
+			bd = d
+			bs = L.cum[i] + t * (L.cum[i + 1] - L.cum[i])
+		end
+	end
+	return sqrt(bd), bs / L.len
+end
+Layout.near = near
+
+Layout.RIVERS = {
+	{ L = mkLine({ { 80, 30 }, { 96, 70 }, { 100, 100 }, { 95, 170 }, { 130, 240 }, { 230, 290 }, { 380, 340 } }, 4), hw = 5, s0 = 12.9, s1 = -0.6 },
+	{ L = mkLine({ { 242, -144 }, { 205, -115 }, { 160, -70 }, { 118, -28 } }, 4), hw = 3, s0 = 15.5, s1 = 13.05 },
+}
+local RIVERS = Layout.RIVERS
+local TR = {
+	{ { -70, 75 }, { -120, 20 }, { -200, -30 }, { -245, -50 } },
+	{ { -245, -52 }, { -225, -110 }, { -180, -146 } },
+	{ { -70, 75 }, { -150, 100 }, { -248, 118 } },
+	{ { -70, 75 }, { -10, 72 }, { 60, 85 }, { 150, 130 }, { 226, 170 } },
+	{ { 60, 85 }, { 140, 40 }, { 190, 0 }, { 238, -16 } },
+	{ { 240, -15 }, { 262, -80 }, { 246, -136 } },
+	{ { -120, 20 }, { -80, -60 }, { -30, -95 }, { 22, -116 } },
+}
+Layout.TRAILS = {}
+for i, t in ipairs(TR) do
+	Layout.TRAILS[i] = mkLine(t, 6)
+end
+local TRAILS = Layout.TRAILS
+
+Layout.FIELDS = {}
+for _, f in ipairs({ { -235, 150, 22, 18 }, { -292, 152, 20, 18 }, { -232, 96, 18, 14 }, { -300, 100, 18, 18 } }) do
+	table.insert(Layout.FIELDS, { x = f[1], z = f[2], w = f[3], d = f[4] })
+end
+local FIELDS = Layout.FIELDS
+function Layout.inField(x, z, m)
+	m = m or 0
+	for i, f in ipairs(FIELDS) do
+		if math.abs(x - f.x) < f.w / 2 + m and math.abs(z - f.z) < f.d / 2 + m then
+			return i
+		end
+	end
+	return nil
+end
+local inField = Layout.inField
+
+Layout.FLATS = {
+	{ c = VILLA, r = 42, w = 18 },
+	{ c = VILLAGE, r = 56, w = 18 },
+	{ c = RUINS, r = 42, w = 16 },
+	{ c = CRASH, r = 22, w = 16 },
+	{ c = CAVE, r = 11, w = 10 },
+	{ c = LOOK, r = 8, w = 8 },
+	{ c = POOL, r = 7, w = 7, t = 14.2 },
+}
+local FLATS = Layout.FLATS
+local ISLETS = { { 45, -25, 13 }, { -12, 4, 8 } }
+
+local function H0(x, z)
+	local ex, ez = x / 420, z / 330
+	local r = sqrt(ex * ex + ez * ez) + fbm(x * 0.006 + 3.1, z * 0.006 + 7.7, 3) * 0.22
+	local hills = fbm(x * 0.012, z * 0.012, 4) * 16 + fbm(x * 0.04 + 11, z * 0.04, 2) * 2.5
+	local land = 3 + (1 - r) * 34 + hills * sstep(1, 0.75, r)
+	local h = lerp(-26, land, sstep(1.08, 0.94, r))
+	local d = hyp(x - VOLC[1], z - VOLC[2])
+	local k = max(0, 1 - d / 190)
+	h += 184 * k ^ 1.55 + fbm(x * 0.03, z * 0.03, 2) * 3.5 * k * (1 - k) * 4 + fbm(x * 0.09, z * 0.09, 2) * 1.2 * k
+	h -= 11 * sstep(15, 5, d)
+	d = hyp(x - MESA[1], z - MESA[2])
+	h += 26 * sstep(52, 44, d)
+	d = hyp(x - CAVEH[1], z - CAVEH[2])
+	k = max(0, 1 - d / 85)
+	h += 45 * k ^ 1.4
+	d = hyp(x - CLOUD[1], z - CLOUD[2])
+	k = max(0, 1 - d / 110)
+	h += 22 * k * k
+	return h
+end
+
+local function H1(x, z)
+	local h = H0(x, z)
+	local m = lakeM(x, z)
+	if m < 1.8 then
+		if m < 1 then
+			h = 12.3 - 5.5 * (1 - m * m)
+			for _, s in ipairs(ISLETS) do
+				local d = hyp(x - s[1], z - s[2])
+				if d < s[3] then
+					h = max(h, 10.5 + 5.5 * (1 - d / s[3]))
+				end
+			end
+		else
+			local t = 13.7 + (m - 1) * 16
+			h = lerp(t, h, sstep(1, 1.8, m))
+			if m < 1.25 then
+				h = max(h, 13.7)
+			end
+		end
+	end
+	return h
+end
+
+-- altura final del terreno en metros
+function Layout.H(x, z)
+	local h = H1(x, z)
+	for _, f in ipairs(FLATS) do
+		local d = hyp(x - f.c[1], z - f.c[2])
+		if d < f.r + f.w then
+			if f.t == nil then
+				f.t = H1(f.c[1], f.c[2])
+			end
+			h = lerp(h, f.t, sstep(f.r + f.w, f.r, d))
+		end
+	end
+	if lakeM(x, z) > 0.97 then
+		for _, R in ipairs(RIVERS) do
+			local qd, qt = near(R.L, x, z, R.hw + 16)
+			if qd and qd < R.hw + 16 then
+				local s = lerp(R.s0, R.s1, qt)
+				if qd < R.hw then
+					h = min(h, s - 0.35 - 1.7 * (1 - (qd / R.hw) ^ 2))
+				else
+					local bank = s + 0.3 + (qd - R.hw) * 0.9
+					if h > bank then
+						h = lerp(bank, h, sstep(R.hw, R.hw + 16, qd))
+					elseif s > 0.5 and qd < R.hw + 2.5 then
+						h = bank
+					end
+				end
+			end
+		end
+	end
+	return h
+end
+local H = Layout.H
+
+-- rejilla de alturas cada 4 m (igual que la web) para muestreo rápido
+Layout.G, Layout.CELL, Layout.HALF = 257, 4, 512
+local G, CELL, HALF = 257, 4, 512
+local HT = nil
+function Layout.buildGrid(yieldEvery)
+	HT = table.create(G * G, 0)
+	local n = 0
+	for j = 0, G - 1 do
+		for i = 0, G - 1 do
+			HT[j * G + i + 1] = H(-HALF + i * CELL, -HALF + j * CELL)
+		end
+		n += 1
+		if yieldEvery and n % yieldEvery == 0 then
+			task.wait()
+		end
+	end
+	Layout.HT = HT
+	return HT
+end
+function Layout.gridH(i, j)
+	return HT[j * G + i + 1]
+end
+
+function Layout.tground(x, z)
+	if not HT then
+		return H(x, z)
+	end
+	local fx, fz = (x + HALF) / CELL, (z + HALF) / CELL
+	if fx < 0 or fz < 0 or fx >= G - 1 or fz >= G - 1 then
+		return -26
+	end
+	local i, j = floor(fx), floor(fz)
+	local u, v = fx - i, fz - j
+	local a, b = HT[j * G + i + 1], HT[j * G + i + 2]
+	local c, d = HT[(j + 1) * G + i + 1], HT[(j + 1) * G + i + 2]
+	if u + v <= 1 then
+		return a + (b - a) * u + (c - a) * v
+	end
+	return d + (c - d) * (1 - u) + (b - d) * (1 - v)
+end
+local tground = Layout.tground
+
+function Layout.slopeAt(x, z)
+	return hyp(tground(x + 1, z) - tground(x - 1, z), tground(x, z + 1) - tground(x, z - 1)) / 2
+end
+function Layout.nearRiver(x, z, m)
+	for _, R in ipairs(RIVERS) do
+		local d = near(R.L, x, z, R.hw + m)
+		if d and d < R.hw + m then
+			return true
+		end
+	end
+	return false
+end
+local nearRiver = Layout.nearRiver
+function Layout.trailDist(x, z, m)
+	local td = 1e9
+	for _, L in ipairs(TRAILS) do
+		local d = near(L, x, z, m)
+		if d and d < td then
+			td = d
+		end
+	end
+	return td
+end
+function Layout.onTrail(x, z, m)
+	return Layout.trailDist(x, z, m) < m
+end
+
+-- agua: nivel y si es dulce
+function Layout.waterInfo(x, z)
+	local g = tground(x, z)
+	if lakeM(x, z) < 1 and g < 13 then
+		return 13, true
+	end
+	for _, R in ipairs(RIVERS) do
+		local qd, qt = near(R.L, x, z, R.hw + 1)
+		if qd and qd < R.hw + 0.6 then
+			local s = lerp(R.s0, R.s1, qt)
+			if g < s then
+				return s, true
+			end
+		end
+	end
+	if hyp(x - POOL[1], z - POOL[2]) < 9 and g < 15.5 then
+		return 15.5, true
+	end
+	if g < 0 then
+		return 0, false
+	end
+	return nil, nil
+end
+
+-- tipo de suelo: material de Roblox y color (para el mapa)
+local function C(h)
+	return { tonumber(h:sub(2, 3), 16) / 255, tonumber(h:sub(4, 5), 16) / 255, tonumber(h:sub(6, 7), 16) / 255 }
+end
+local function mix(a, b, t)
+	return { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t }
+end
+local PAL = {
+	sand = C("#d8c690"), wet = C("#9f9468"), g1 = C("#74a04a"), g2 = C("#3b6c31"), cloud = C("#2e6248"),
+	olive = C("#7d7b4b"), vb = C("#6f5a4b"), vtop = C("#5d4d4c"), rock = C("#7d776d"), mud = C("#6b6247"),
+	dirt = C("#b89a68"), f1 = C("#cdbb62"), f2 = C("#8aa448"), plaza = C("#ab9372"), lava = C("#c2401c"),
+}
+Layout.PAL = PAL
+
+-- devuelve: color {r,g,b}, material (nombre Enum.Material), hierba (bool)
+function Layout.surface(x, z, h, sl)
+	local m = lakeM(x, z)
+	if h < 0.2 and m > 1.05 then
+		return mix(PAL.wet, PAL.sand, clamp((h + 6) / 6, 0, 1)), "Sand", false
+	end
+	local mat = "Grass"
+	local c = mix(PAL.g1, PAL.g2, clamp(fbm(x * 0.011 + 50, z * 0.011 - 20, 2) * 1.6 + 0.45, 0, 1))
+	local dC = hyp(x - CLOUD[1], z - CLOUD[2])
+	if dC < 140 then
+		c = mix(c, PAL.cloud, (1 - dC / 140) * 0.8)
+		if dC < 105 then
+			mat = "LeafyGrass"
+		end
+	end
+	if h > 50 then
+		c = mix(c, PAL.olive, sstep(50, 100, h) * 0.7)
+	end
+	local dV = hyp(x - VOLC[1], z - VOLC[2])
+	local onV = sstep(200, 150, dV)
+	local vb = onV * sstep(68, 108, h) * 0.92
+	c = mix(c, PAL.vb, vb)
+	if vb > 0.45 then
+		mat = "Sandstone"
+	end
+	local vt = onV * sstep(125, 170, h)
+	c = mix(c, PAL.vtop, vt)
+	if vt > 0.5 then
+		mat = "Basalt"
+	end
+	if h < 2.4 and m > 1.1 then
+		local t = sstep(1.4, 2.4, h)
+		c = mix(PAL.sand, c, t)
+		if t < 0.5 then
+			mat = "Sand"
+		end
+	end
+	if m < 1.04 then
+		local t = sstep(13.8, 12.6, h)
+		c = mix(c, PAL.mud, t)
+		if t > 0.5 then
+			mat = "Mud"
+		end
+	end
+	local rk = sstep(0.62, 0.95, sl) * (1 - onV * 0.85)
+	c = mix(c, PAL.rock, rk)
+	if rk > 0.5 then
+		mat = "Rock"
+	end
+	if nearRiver(x, z, 1.5) then
+		c = mix(c, PAL.mud, 0.8)
+		mat = "Mud"
+	end
+	for _, f in ipairs({ VILLA, VILLAGE, RUINS }) do
+		local d = hyp(x - f[1], z - f[2])
+		if d < 34 then
+			local t = sstep(34, 18, d) * 0.55
+			c = mix(c, PAL.plaza, t)
+			if t > 0.3 then
+				mat = "Pavement"
+			end
+		end
+	end
+	if inField(x, z) then
+		c = mix(c, ((floor(x / 3) + floor(z / 3)) % 2 == 1) and PAL.f1 or PAL.f2, 0.85)
+		mat = "Ground"
+	end
+	local td = Layout.trailDist(x, z, 4)
+	if td < 3.6 then
+		local t = sstep(3.6, 1.6, td) * 0.9
+		c = mix(c, PAL.dirt, t)
+		if t > 0.4 then
+			mat = "Ground"
+		end
+	end
+	if dV < 7 then
+		c = mix(c, PAL.lava, sstep(7, 4.5, dV))
+		mat = "CrackedLava"
+	end
+	local grass = h > 2.6 and h < 105 and sl < 0.6 and m > 1.07 and td > 3.8 and not inField(x, z, 1)
+		and not nearRiver(x, z, 2) and dV > 95
+	if grass then
+		for _, f in ipairs({ VILLA, VILLAGE, RUINS, CRASH }) do
+			if hyp(x - f[1], z - f[2]) <= 26 then
+				grass = false
+				break
+			end
+		end
+	end
+	return c, mat, grass
+end
+
+return Layout
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="7">
+        <Properties>
+          <string name="Name">Noise</string>
+          <string name="Source"><![CDATA[--!nonstrict
+-- Ruido Perlin y fbm idénticos a la versión web (misma isla con la misma semilla).
+local Noise = {}
+
+local perm = table.create(512, 0)
+do
+	local p = {}
+	for i = 0, 255 do
+		p[i] = i
+	end
+	local s = 1337
+	for i = 255, 1, -1 do
+		s = (s * 16807) % 2147483647
+		local j = s % (i + 1)
+		p[i], p[j] = p[j], p[i]
+	end
+	for i = 0, 511 do
+		perm[i] = p[i % 256]
+	end
+end
+
+local floor = math.floor
+
+local function grad(h, x, y)
+	h = h % 8
+	if h == 0 then
+		return x + y
+	elseif h == 1 then
+		return -x + y
+	elseif h == 2 then
+		return x - y
+	elseif h == 3 then
+		return -x - y
+	elseif h == 4 then
+		return x
+	elseif h == 5 then
+		return -x
+	elseif h == 6 then
+		return y
+	end
+	return -y
+end
+
+local function lerp(a, b, t)
+	return a + (b - a) * t
+end
+
+function Noise.perlin(x, y)
+	local fx, fy = floor(x), floor(y)
+	local X, Y = fx % 256, fy % 256
+	x -= fx
+	y -= fy
+	local u = x * x * x * (x * (x * 6 - 15) + 10)
+	local v = y * y * y * (y * (y * 6 - 15) + 10)
+	local a = perm[X] + Y
+	local b = perm[X + 1] + Y
+	return lerp(
+		lerp(grad(perm[a], x, y), grad(perm[b], x - 1, y), u),
+		lerp(grad(perm[a + 1], x, y - 1), grad(perm[b + 1], x - 1, y - 1), u),
+		v
+	)
+end
+
+function Noise.fbm(x, y, o)
+	local s, a, f, n = 0, 0.5, 1, 0
+	for _ = 1, o do
+		s += a * Noise.perlin(x * f, y * f)
+		n += a
+		a *= 0.5
+		f *= 2.03
+	end
+	return s / n
+end
+
+-- generador pseudoaleatorio con semilla (mismo algoritmo que la web)
+function Noise.rng(seed)
+	local s = seed
+	return function()
+		s = (s * 16807) % 2147483647
+		return s / 2147483647
+	end
+end
+
+return Noise
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="8">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Folder" referent="9">
+      <Properties>
+        <string name="Name">LF</string>
+      </Properties>
+      <Item class="ModuleScript" referent="10">
+        <Properties>
+          <string name="Name">Avatar</string>
+          <string name="Source"><![CDATA[--!nonstrict
+-- Personaje de bloques del usuario como StarterCharacter (rig R6):
+-- pelo rizado de bloques, cara con cejas, ojos y barba de candado, camiseta amarilla con cuello
+-- y franjas negras, pantalón cargo rojo con bolsas y doblez, tenis negros con suela blanca.
+local RS = game:GetService("ReplicatedStorage")
+local StarterPlayer = game:GetService("StarterPlayer")
+local LF = RS:WaitForChild("LF")
+local Config = require(LF:WaitForChild("Config"))
+local Noise = require(LF:WaitForChild("Noise"))
+
+local Avatar = {}
+local C = Config.CHAR
+
+local function part(name, size, cf, color, parent, opts)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Anchored = false
+	if opts then
+		for k, v in pairs(opts) do
+			p[k] = v
+		end
+	end
+	p.Parent = parent
+	return p
+end
+
+-- pieza decorativa soldada a una parte del cuerpo (posición relativa en studs)
+local function deco(body, size, offset, color, mat)
+	local p = part("Deco", size, body.CFrame * offset, color, body.Parent, {
+		CanCollide = false, CanQuery = false, CanTouch = false, Massless = true, CastShadow = true,
+		Material = mat or Enum.Material.SmoothPlastic,
+	})
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = body
+	w.Part1 = p
+	w.Parent = p
+	return p
+end
+
+local function motor(name, p0, p1, c0, c1, parent)
+	local m = Instance.new("Motor6D")
+	m.Name = name
+	m.Part0 = p0
+	m.Part1 = p1
+	m.C0 = c0
+	m.C1 = c1
+	m.MaxVelocity = 0.1
+	m.Parent = parent
+	return m
+end
+
+local function face(head)
+	if Config.FACE_DECAL ~= "" then
+		local d = Instance.new("Decal")
+		d.Name = "face"
+		d.Face = Enum.NormalId.Front
+		d.Texture = Config.FACE_DECAL
+		d.Parent = head
+		return
+	end
+	local sg = Instance.new("SurfaceGui")
+	sg.Name = "Cara"
+	sg.Face = Enum.NormalId.Front
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 100
+	sg.LightInfluence = 1
+	sg.Parent = head
+	local function fr(x, y, w, h, color, rot, round)
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position = UDim2.fromScale(x, y)
+		f.Size = UDim2.fromScale(w, h)
+		f.BackgroundColor3 = color
+		f.BorderSizePixel = 0
+		f.Rotation = rot or 0
+		if round then
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(round, 0)
+			c.Parent = f
+		end
+		f.Parent = sg
+		return f
+	end
+	local brow, white = Color3.fromRGB(30, 20, 16), Color3.fromRGB(245, 240, 232)
+	local iris, black = Color3.fromRGB(78, 50, 34), Color3.fromRGB(14, 10, 8)
+	for _, sd in ipairs({ -1, 1 }) do
+		local ex = 0.5 + sd * 0.19
+		fr(ex, 0.25, 0.23, 0.065, brow, sd * -8, 0.4) -- ceja
+		fr(ex, 0.36, 0.17, 0.11, white, 0, 0.5) -- ojo
+		fr(ex + sd * -0.01, 0.365, 0.09, 0.1, iris, 0, 0.5)
+		fr(ex + sd * -0.01, 0.365, 0.045, 0.05, black, 0, 0.5)
+		fr(ex, 0.305, 0.18, 0.025, Color3.fromRGB(120, 70, 45), 0, 0.5) -- párpado
+	end
+	fr(0.5, 0.5, 0.09, 0.14, Color3.fromRGB(184, 112, 64), 0, 0.3) -- nariz
+	fr(0.5, 0.635, 0.34, 0.07, brow, 0, 0.5) -- bigote
+	fr(0.355, 0.7, 0.07, 0.15, brow, 0, 0.4)
+	fr(0.645, 0.7, 0.07, 0.15, brow, 0, 0.4)
+	fr(0.5, 0.82, 0.3, 0.17, brow, 0, 0.35) -- barba de candado
+	fr(0.5, 0.715, 0.17, 0.045, Color3.fromRGB(150, 80, 60), 0, 0.5) -- labios
+end
+
+local function hair(head)
+	local rnd = Noise.rng(4242)
+	local hs = head.Size
+	local n = 0
+	for _ = 1, 4000 do
+		if n >= 170 then
+			break
+		end
+		local u = rnd() * 2 - 1
+		local a = rnd() * math.pi * 2
+		local r = math.sqrt(1 - u * u)
+		local dx, dy, dz = math.cos(a) * r, u, math.sin(a) * r
+		local x, y, z = dx * hs.X * 0.66, dy * hs.Y * 0.6 + hs.Y * 0.31, dz * hs.Z * 0.66
+		local ok = true
+		if y < -hs.Y * 0.48 then
+			ok = false
+		end
+		if z < -hs.Z * 0.2 and y < hs.Y * 0.47 and math.abs(x) < hs.X * 0.55 then
+			ok = false -- deja libre la cara
+		end
+		if z < -hs.Z * 0.12 and y < hs.Y * 0.14 then
+			ok = false
+		end
+		if y < -hs.Y * 0.12 and math.abs(x) < hs.X * 0.4 and z < hs.Z * 0.25 then
+			ok = false
+		end
+		if ok then
+			local s = 0.3 + rnd() * 0.25
+			local cf = CFrame.new(x, y, z) * CFrame.Angles(rnd() * 3, rnd() * 3, rnd() * 3)
+			deco(head, Vector3.new(s, s * (0.85 + rnd() * 0.3), s), cf, C.hair[math.floor(rnd() * #C.hair) + 1])
+			n += 1
+		end
+	end
+end
+
+function Avatar.buildRig()
+	local rig = Instance.new("Model")
+	rig.Name = "StarterCharacter"
+	local base = CFrame.new(0, 3, 0)
+	local hrp = part("HumanoidRootPart", Vector3.new(2, 2, 1), base, C.shirt, rig, { Transparency = 1, CanCollide = false })
+	local torso = part("Torso", Vector3.new(2, 2, 1), base, C.shirt, rig)
+	local head = part("Head", Vector3.new(1.4, 1.4, 1.3), base * CFrame.new(0, 1.7, 0), C.skin, rig)
+	local la = part("Left Arm", Vector3.new(1, 2, 1), base * CFrame.new(-1.5, 0, 0), C.skin, rig, { CanCollide = false })
+	local ra = part("Right Arm", Vector3.new(1, 2, 1), base * CFrame.new(1.5, 0, 0), C.skin, rig, { CanCollide = false })
+	local ll = part("Left Leg", Vector3.new(1, 2, 1), base * CFrame.new(-0.5, -2, 0), C.pants, rig, { CanCollide = false })
+	local rl = part("Right Leg", Vector3.new(1, 2, 1), base * CFrame.new(0.5, -2, 0), C.pants, rig, { CanCollide = false })
+	rig.PrimaryPart = hrp
+
+	-- uniones estándar de un rig R6 (las animaciones por defecto de Roblox las usan por nombre)
+	motor("RootJoint", hrp, torso, CFrame.new(0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0), CFrame.new(0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0), hrp)
+	motor("Neck", torso, head, CFrame.new(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0), CFrame.new(0, -0.7, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0), torso)
+	motor("Right Shoulder", torso, ra, CFrame.new(1, 0.5, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0), CFrame.new(-0.5, 0.5, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0), torso)
+	motor("Left Shoulder", torso, la, CFrame.new(-1, 0.5, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0), CFrame.new(0.5, 0.5, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0), torso)
+	motor("Right Hip", torso, rl, CFrame.new(1, -1, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0), CFrame.new(0.5, 1, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0), torso)
+	motor("Left Hip", torso, ll, CFrame.new(-1, -1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0), CFrame.new(-0.5, 1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0), torso)
+
+	-- cuello de la camiseta (negro, visible al frente)
+	deco(torso, Vector3.new(0.95, 0.16, 0.06), CFrame.new(0, 0.93, -0.52), C.black)
+	deco(torso, Vector3.new(0.12, 0.16, 0.5), CFrame.new(-0.5, 0.93, -0.27), C.black)
+	deco(torso, Vector3.new(0.12, 0.16, 0.5), CFrame.new(0.5, 0.93, -0.27), C.black)
+	-- mangas amarillas con franja negra
+	for _, arm in ipairs({ la, ra }) do
+		deco(arm, Vector3.new(1.06, 0.78, 1.06), CFrame.new(0, 0.62, 0), C.shirt)
+		deco(arm, Vector3.new(1.08, 0.18, 1.08), CFrame.new(0, 0.15, 0), C.black)
+	end
+	-- pantalón: doblez, bolsas laterales y tenis
+	for _, leg in ipairs({ ll, rl }) do
+		local sd = leg == ll and -1 or 1
+		deco(leg, Vector3.new(1.08, 0.3, 1.08), CFrame.new(0, -0.62, 0), C.pantsDark)
+		deco(leg, Vector3.new(0.14, 0.55, 0.55), CFrame.new(sd * 0.55, 0.05, 0), C.pantsDark)
+		deco(leg, Vector3.new(0.16, 0.09, 0.57), CFrame.new(sd * 0.56, 0.31, 0), Color3.fromRGB(116, 16, 32))
+		deco(leg, Vector3.new(0.12, 0.4, 0.45), CFrame.new(sd * 0.54, -0.42, 0.05), C.pantsDark)
+		deco(leg, Vector3.new(1.06, 0.3, 1.22), CFrame.new(0, -0.82, -0.1), C.black, Enum.Material.Fabric)
+		deco(leg, Vector3.new(1.08, 0.12, 1.24), CFrame.new(0, -0.97, -0.1), C.white)
+		deco(leg, Vector3.new(0.75, 0.1, 0.22), CFrame.new(0, -0.7, -0.6), C.white)
+	end
+	face(head)
+	hair(head)
+
+	local hum = Instance.new("Humanoid")
+	hum.RigType = Enum.HumanoidRigType.R6
+	hum.HipHeight = 0
+	hum.WalkSpeed = Config.WALK
+	hum.MaxSlopeAngle = 70
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	hum.Parent = rig
+	return rig
+end
+
+function Avatar.install()
+	local old = StarterPlayer:FindFirstChild("StarterCharacter")
+	if old then
+		old:Destroy()
+	end
+	local rig = Avatar.buildRig()
+	rig.Parent = StarterPlayer
+	return rig
+end
+
+return Avatar
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="11">
+        <Properties>
+          <string name="Name">Build</string>
+          <string name="Source"><![CDATA[--!nonstrict
+-- Ayudas para construir con piezas usando medidas en METROS.
+local RS = game:GetService("ReplicatedStorage")
+local Config = require(RS:WaitForChild("LF"):WaitForChild("Config"))
+
+local Build = {}
+local S = Config.S
+Build.S = S
+
+-- CFrame en studs a partir de una posición en metros y giros en radianes
+function Build.at(x, y, z, ry, rx, rz)
+	return CFrame.new(x * S, y * S, z * S) * CFrame.Angles(rx or 0, ry or 0, rz or 0)
+end
+-- desplazamiento local (metros) desde un CFrame base
+function Build.rel(base, x, y, z, ry, rx, rz)
+	return base * CFrame.new(x * S, y * S, z * S) * CFrame.Angles(rx or 0, ry or 0, rz or 0)
+end
+
+local function color(c)
+	if typeof(c) == "Color3" then
+		return c
+	end
+	return Color3.fromHex(c)
+end
+Build.color = color
+
+local function finish(p, parent, size, cf, c, mat, opts)
+	p.Anchored = true
+	p.Size = Vector3.new(math.max(size.X, 0.05), math.max(size.Y, 0.05), math.max(size.Z, 0.05))
+	p.CFrame = cf
+	p.Color = color(c)
+	p.Material = mat or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if opts then
+		for k, v in pairs(opts) do
+			p[k] = v
+		end
+	end
+	p.Parent = parent
+	return p
+end
+
+-- caja de w×h×d metros
+function Build.box(parent, w, h, d, cf, c, mat, opts)
+	return finish(Instance.new("Part"), parent, Vector3.new(w * S, h * S, d * S), cf, c, mat, opts)
+end
+-- cuña (rampa): la cara alta queda en +Z local y baja hacia -Z
+function Build.wedge(parent, w, h, d, cf, c, mat, opts)
+	return finish(Instance.new("WedgePart"), parent, Vector3.new(w * S, h * S, d * S), cf, c, mat, opts)
+end
+function Build.corner(parent, w, h, d, cf, c, mat, opts)
+	return finish(Instance.new("CornerWedgePart"), parent, Vector3.new(w * S, h * S, d * S), cf, c, mat, opts)
+end
+-- cilindro vertical de radio r y alto h
+function Build.cyl(parent, r, h, cf, c, mat, opts)
+	local p = Instance.new("Part")
+	p.Shape = Enum.PartType.Cylinder
+	return finish(p, parent, Vector3.new(h * S, r * 2 * S, r * 2 * S), cf * CFrame.Angles(0, 0, math.pi / 2), c, mat, opts)
+end
+function Build.ball(parent, r, cf, c, mat, opts)
+	local p = Instance.new("Part")
+	p.Shape = Enum.PartType.Ball
+	return finish(p, parent, Vector3.new(r * 2 * S, r * 2 * S, r * 2 * S), cf, c, mat, opts)
+end
+
+-- techo de dos aguas (largo w en X, alto h, ancho d en Z) sobre el CFrame base (centro de la base)
+function Build.gable(parent, w, h, d, base, c, mat)
+	local a = Build.wedge(parent, w, h, d / 2, Build.rel(base, 0, h / 2, d / 4, math.pi), c, mat)
+	local b = Build.wedge(parent, w, h, d / 2, Build.rel(base, 0, h / 2, -d / 4, 0), c, mat)
+	return a, b
+end
+-- techo piramidal escalonado (estilo bloques): ancho w, alto h, n escalones
+function Build.pyramid(parent, w, h, base, c, mat, n)
+	n = n or 4
+	for i = 0, n - 1 do
+		local t = i / n
+		local ww = w * (1 - t) + 0.1
+		Build.box(parent, ww, h / n, ww, Build.rel(base, 0, h * t + h / n / 2, 0), c, mat)
+	end
+end
+
+function Build.folder(name, parent)
+	local f = Instance.new("Folder")
+	f.Name = name
+	f.Parent = parent or workspace
+	return f
+end
+function Build.model(name, parent)
+	local m = Instance.new("Model")
+	m.Name = name
+	m.Parent = parent
+	return m
+end
+
+-- aviso de interacción (ProximityPrompt)
+function Build.prompt(part, action, object, hold, dist)
+	local pp = Instance.new("ProximityPrompt")
+	pp.ActionText = action
+	pp.ObjectText = object or ""
+	pp.HoldDuration = hold or 0
+	pp.MaxActivationDistance = (dist or 4.5) * S
+	pp.RequiresLineOfSight = false
+	pp.KeyboardKeyCode = Enum.KeyCode.E
+	pp.Parent = part
+	return pp
+end
+
+return Build
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="12">
+        <Properties>
+          <string name="Name">Game</string>
+          <string name="Source"><![CDATA[--!nonstrict
+-- Reglas del juego en el servidor: supervivencia, inventario, recolección, fabricación,
+-- agua, fogatas, refugios, día y noche, lluvia, descubrimientos y guardado.
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
+local DataStoreService = game:GetService("DataStoreService")
+local LF = RS:WaitForChild("LF")
+local Config = require(LF:WaitForChild("Config"))
+local Layout = require(LF:WaitForChild("Layout"))
+local Items = require(LF:WaitForChild("Items"))
+local Build = require(script.Parent:WaitForChild("Build"))
+
+local Game = {}
+local S = Config.S
+local ITEMS = Items.ITEMS
+local DATA = {} -- [Player] = estado
+local PROPS = {}
+local PLACED = {} -- [Player] = {modelos}
+local remotes = {}
+local placedFolder = nil
+local store = nil
+local storeWarned = false
+local rain = 0
+local rainNext = 150
+local rainTarget = 0
+
+local GATHER = { tree = "madera", rock = "piedra", maguey = "fibra", bush = "jocote" }
+local LABEL = { tree = "Talar árbol", rock = "Picar piedra", maguey = "Cortar maguey", bush = "Recoger jocotes", field = "Cosechar elote" }
+local OBJECT = { tree = "Árbol", rock = "Roca", maguey = "Maguey", bush = "Arbusto de jocote", field = "Milpa" }
+local HOLD = { tree = 0.6, rock = 0.6, maguey = 0.4, bush = 0.2, field = 0.4 }
+local RESPAWN = { tree = 240, rock = 160, maguey = 160, bush = 160, field = 150 }
+
+-- utilidades ---------------------------------------------------------------
+local function toast(player, msg, kind)
+	remotes.Toast:FireClient(player, msg, kind or "")
+end
+local function cnt(st, id)
+	return st.inv[id] or 0
+end
+local function has(st, id)
+	return cnt(st, id) > 0
+end
+local function give(player, st, id, n, quiet)
+	st.inv[id] = cnt(st, id) + n
+	st.got[id] = (st.got[id] or 0) + n
+	if not quiet then
+		toast(player, "+" .. n .. " " .. ITEMS[id].n, "good")
+	end
+end
+local function take(st, id, n)
+	st.inv[id] = cnt(st, id) - n
+	if st.inv[id] <= 0 then
+		st.inv[id] = nil
+	end
+end
+local function isNight()
+	local t = Lighting.ClockTime
+	return t < 5.5 or t >= 19
+end
+local function humanoidOf(player)
+	local ch = player.Character
+	return ch and ch:FindFirstChildOfClass("Humanoid"), ch and ch:FindFirstChild("HumanoidRootPart")
+end
+local function posM(player)
+	local _, hrp = humanoidOf(player)
+	if not hrp then
+		return nil
+	end
+	local p = hrp.Position
+	return p.X / S, p.Y / S, p.Z / S, hrp
+end
+local function heal(player, n)
+	local hum = humanoidOf(player)
+	if hum and hum.Health > 0 then
+		hum.Health = math.clamp(hum.Health + n, 0, hum.MaxHealth)
+	end
+end
+
+-- guardado -------------------------------------------------------------------
+local function saveKey(player)
+	return "p_" .. player.UserId
+end
+local function load(player)
+	local st = Items.fresh()
+	if store then
+		local ok, res = pcall(function()
+			return store:GetAsync(saveKey(player))
+		end)
+		if ok and type(res) == "table" and res.v == 1 then
+			for k, v in pairs(res) do
+				st[k] = v
+			end
+		elseif not ok and not storeWarned then
+			storeWarned = true
+			warn("[LastFrontier] No se pudo leer el guardado (en Studio activa 'Enable Studio Access to API Services'): " .. tostring(res))
+		end
+	end
+	return st
+end
+local function save(player)
+	local st = DATA[player]
+	if not st or not store then
+		return
+	end
+	local copy = table.clone(st)
+	copy.cold, copy.run = nil, nil
+	local ok, err = pcall(function()
+		store:SetAsync(saveKey(player), copy)
+	end)
+	if not ok and not storeWarned then
+		storeWarned = true
+		warn("[LastFrontier] No se pudo guardar: " .. tostring(err))
+	end
+end
+Game.save = save
+
+-- recursos -------------------------------------------------------------------
+local function setVisible(model, on)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name ~= "Centro" then
+			if d:GetAttribute("T0") == nil then
+				d:SetAttribute("T0", d.Transparency)
+				d:SetAttribute("C0", d.CanCollide)
+			end
+			d.Transparency = on and d:GetAttribute("T0") or 1
+			d.CanCollide = on and d:GetAttribute("C0") or false
+		end
+	end
+end
+local function promptText(prop)
+	if prop.kind == "bush" or prop.kind == "field" then
+		return LABEL[prop.kind] .. " (" .. prop.left .. ")"
+	end
+	return LABEL[prop.kind]
+end
+local function showFruit(prop)
+	if prop.fruits then
+		for k, f in ipairs(prop.fruits) do
+			f.Transparency = (k <= prop.left) and 0 or 1
+		end
+	end
+	if prop.kind == "field" then
+		for _, d in ipairs(prop.model:GetDescendants()) do
+			if d.Name == "Elote" then
+				d.Transparency = prop.left > 0 and 0 or 1
+			end
+		end
+	end
+end
+
+function Game.harvest(player, prop)
+	local st = DATA[player]
+	if not st or prop.left <= 0 then
+		return
+	end
+	local hum = humanoidOf(player)
+	if not hum or hum.Health <= 0 then
+		return
+	end
+	if prop.kind == "field" then
+		give(player, st, "elote", 1)
+	else
+		local n = 1
+		local tool = (prop.kind == "rock") and "pico" or "hacha"
+		if prop.kind ~= "bush" and has(st, tool) then
+			n = 2
+		end
+		give(player, st, GATHER[prop.kind], n)
+	end
+	remotes.Sfx:FireClient(player, prop.kind)
+	prop.left -= 1
+	prop.prompt.ActionText = promptText(prop)
+	showFruit(prop)
+	if prop.left <= 0 then
+		prop.respawn = os.clock() + RESPAWN[prop.kind]
+		prop.prompt.Enabled = false
+		if prop.kind ~= "bush" and prop.kind ~= "field" then
+			setVisible(prop.model, false)
+		end
+	end
+end
+
+function Game.register(prop)
+	local anchor = prop.anchor or prop.model.PrimaryPart or prop.model:FindFirstChildWhichIsA("BasePart")
+	local pp = Build.prompt(anchor, "", OBJECT[prop.kind], HOLD[prop.kind], prop.range or 4.5)
+	prop.prompt = pp
+	pp.ActionText = promptText(prop)
+	pp.Triggered:Connect(function(player)
+		Game.harvest(player, prop)
+	end)
+	table.insert(PROPS, prop)
+end
+
+-- agua -----------------------------------------------------------------------
+local function drink(player)
+	local st = DATA[player]
+	if not st then
+		return
+	end
+	if st.water < 95 then
+		st.water = math.min(100, st.water + 25)
+		st.q.drank = true
+		toast(player, "Bebiste agua dulce")
+		remotes.Sfx:FireClient(player, "drink")
+	elseif has(st, "jicara") and cnt(st, "agua") < 4 then
+		give(player, st, "agua", 1, true)
+		toast(player, "Llenaste la jícara: +1 agua dulce", "good")
+		remotes.Sfx:FireClient(player, "drink")
+	else
+		toast(player, "No tienes sed")
+	end
+end
+
+function Game.waterSource(part, name)
+	local pp = Build.prompt(part, "Beber agua dulce", name, 0, 4)
+	pp.Triggered:Connect(drink)
+end
+
+local function nearWater(player)
+	local x, y, z = posM(player)
+	if not x then
+		return nil
+	end
+	local best = nil
+	for _, r in ipairs({ 0, 1.5, 3, 4.5 }) do
+		for k = 0, 7 do
+			local a = k / 8 * math.pi * 2
+			local lvl, fresh = Layout.waterInfo(x + math.cos(a) * r, z + math.sin(a) * r)
+			if lvl and math.abs(y - 1.2 - lvl) < 3.5 then
+				if fresh then
+					return "fresh"
+				end
+				best = "sea"
+			end
+		end
+	end
+	return best
+end
+
+-- caja del avión -----------------------------------------------------------------
+function Game.crate(part, lid)
+	local pp = Build.prompt(part, "Abrir caja de suministros", "Caja", 0.3, 4)
+	local opened = false
+	pp.Triggered:Connect(function(player)
+		local st = DATA[player]
+		if not st then
+			return
+		end
+		if st.crate then
+			toast(player, "Ya tomaste lo que había en la caja")
+			return
+		end
+		st.crate = true
+		give(player, st, "agua", 2, true)
+		give(player, st, "jocote", 3, true)
+		give(player, st, "antorcha", 1, true)
+		toast(player, "Caja: 2 agua dulce, 3 jocotes y 1 antorcha", "good")
+		remotes.Sfx:FireClient(player, "craft")
+		if not opened then
+			opened = true
+			lid.CFrame = lid.CFrame * CFrame.new(0.9 * S, 0.3 * S, 0) * CFrame.Angles(0, 0, 0.9)
+		end
+	end)
+end
+
+-- antorcha ---------------------------------------------------------------------
+local function torchOn(player, on)
+	local ch = player.Character
+	if not ch then
+		return
+	end
+	local old = ch:FindFirstChild("LFAntorcha")
+	if on and not old then
+		local arm = ch:FindFirstChild("Right Arm") or ch:FindFirstChild("RightHand")
+		if not arm then
+			return
+		end
+		local p = Instance.new("Part")
+		p.Name = "LFAntorcha"
+		p.Size = Vector3.new(0.3, 1.6, 0.3)
+		p.Color = Color3.fromHex("#6b4a2e")
+		p.Material = Enum.Material.Wood
+		p.CanCollide, p.Massless, p.CanQuery, p.CanTouch = false, true, false, false
+		p.CFrame = arm.CFrame * CFrame.new(0, -1.1, -0.5) * CFrame.Angles(math.rad(60), 0, 0)
+		local w = Instance.new("WeldConstraint")
+		w.Part0, w.Part1 = arm, p
+		w.Parent = p
+		local fire = Instance.new("Fire")
+		fire.Size = 2
+		fire.Heat = 4
+		fire.Parent = p
+		local l = Instance.new("PointLight")
+		l.Color = Color3.fromHex("#ffa53a")
+		l.Range = 26
+		l.Brightness = 2.2
+		l.Shadows = true
+		l.Parent = p
+		p.Parent = ch
+	elseif not on and old then
+		old:Destroy()
+	end
+end
+
+-- fogata y refugio -----------------------------------------------------------------
+local function buildPlaced(player, pl)
+	local y = Layout.tground(pl.x, pl.z)
+	if pl.y then
+		y = pl.y
+	end
+	local m = Build.model(pl.k == "fogata" and "Fogata" or "Refugio", placedFolder)
+	m:SetAttribute("Owner", player.UserId)
+	m:SetAttribute("Kind", pl.k)
+	local b = Build.at(pl.x, y, pl.z, -(pl.a or 0))
+	local M = Enum.Material
+	if pl.k == "fogata" then
+		for i = 0, 7 do
+			local a = i / 8 * math.pi * 2
+			Build.box(m, 0.45, 0.32, 0.45, Build.rel(b, math.cos(a) * 0.8, 0.12, math.sin(a) * 0.8, a), "#8d8a82", M.Rock)
+		end
+		for i = 0, 2 do
+			Build.box(m, 1.2, 0.18, 0.18, Build.rel(b, 0, 0.2, 0, i * 1.05), "#4a3424", M.Wood)
+		end
+		local core = Build.box(m, 0.6, 0.5, 0.6, Build.rel(b, 0, 0.4, 0), "#ff8a2a", M.Neon, { Transparency = 0.6, CanCollide = false, Name = "Centro" })
+		local fire = Instance.new("Fire")
+		fire.Size = 5
+		fire.Heat = 9
+		fire.Parent = core
+		local l = Instance.new("PointLight")
+		l.Color = Color3.fromHex("#ff9a3c")
+		l.Range = 34
+		l.Brightness = 2.5
+		l.Shadows = true
+		l.Parent = core
+		local pp = Build.prompt(core, "Asar elote", "Fogata", 0.4, 3.5)
+		pp.Triggered:Connect(function(p2)
+			local st = DATA[p2]
+			if not st then
+				return
+			end
+			if has(st, "elote") then
+				take(st, "elote", 1)
+				give(p2, st, "asado", 1)
+				remotes.Sfx:FireClient(p2, "craft")
+			else
+				toast(p2, "Cerca del fuego no pasas frío. Trae elotes para asarlos.")
+			end
+		end)
+	else
+		Build.box(m, 3.8, 0.3, 3.4, Build.rel(b, 0, 0.15, 0), "#6d5a3a", M.WoodPlanks)
+		Build.gable(m, 4.2, 1.9, 3.8, Build.rel(b, 0, 0.3, 0), "#b49a5c", M.Grass)
+		Build.box(m, 3.9, 1.6, 0.12, Build.rel(b, 0, 1.0, -1.75), "#9c8450", M.WoodPlanks)
+		local bed = Build.box(m, 1.2, 0.25, 2.2, Build.rel(b, 0.8, 0.42, 0), "#c9b27a", M.Fabric, { Name = "Cama" })
+		local pp = Build.prompt(bed, "Dormir", "Refugio", 0.8, 3.5)
+		pp.Triggered:Connect(function(p2)
+			local st = DATA[p2]
+			if not st then
+				return
+			end
+			st.spawn = { pl.x, pl.z }
+			if isNight() then
+				local was = Lighting.ClockTime
+				Lighting.ClockTime = 6
+				if was >= 19 then
+					workspace:SetAttribute("Day", (workspace:GetAttribute("Day") or 1) + 1)
+				end
+				st.food = math.max(5, st.food - 15)
+				st.water = math.max(5, st.water - 20)
+				heal(p2, 25)
+				st.q.slept = true
+				for _, other in ipairs(Players:GetPlayers()) do
+					toast(other, p2.DisplayName .. " durmió hasta el amanecer. Día " .. workspace:GetAttribute("Day"), "good")
+				end
+			else
+				heal(p2, 8)
+				toast(p2, "Descansaste. Partida guardada y punto de reaparición fijado.", "good")
+			end
+			st.en = 100
+			save(p2)
+		end)
+	end
+	PLACED[player] = PLACED[player] or {}
+	table.insert(PLACED[player], m)
+	return m
+end
+
+local function place(player, st, id)
+	local _, hrp = humanoidOf(player)
+	if not hrp then
+		return false
+	end
+	local look = hrp.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude < 0.01 then
+		flat = Vector3.new(0, 0, -1)
+	end
+	flat = flat.Unit
+	local dist = (id == "refugio" and 4 or 2.6) * S
+	local p = hrp.Position + flat * dist
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ex = { placedFolder }
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl.Character then
+			table.insert(ex, pl.Character)
+		end
+	end
+	params.FilterDescendantsInstances = ex
+	params.IgnoreWater = false
+	local res = workspace:Raycast(p + Vector3.new(0, 12, 0), Vector3.new(0, -40, 0), params)
+	local bad = not res or res.Instance ~= workspace.Terrain or res.Material == Enum.Material.Water or res.Normal.Y < 0.87
+	local xm, zm = p.X / S, p.Z / S
+	if not bad then
+		local lvl = Layout.waterInfo(xm, zm)
+		if lvl and lvl > res.Position.Y / S - 0.3 then
+			bad = true
+		end
+	end
+	if bad then
+		toast(player, "No se puede colocar aquí: busca suelo plano y seco", "warn")
+		return false
+	end
+	local a = math.atan2(flat.X, -flat.Z)
+	local pl = { k = id, x = xm, z = zm, y = res.Position.Y / S, a = a }
+	take(st, id, 1)
+	table.insert(st.placed, pl)
+	buildPlaced(player, pl)
+	toast(player, "Colocaste: " .. ITEMS[id].n, "good")
+	remotes.Sfx:FireClient(player, "craft")
+	return true
+end
+
+-- usar y fabricar -------------------------------------------------------------------
+local function useItem(player, id)
+	local st = DATA[player]
+	local it = ITEMS[id]
+	if not st or not it or not has(st, id) then
+		return
+	end
+	if it.eat then
+		st.food = math.min(100, st.food + (it.eat.f or 0))
+		st.water = math.min(100, st.water + (it.eat.w or 0))
+		heal(player, it.eat.hp or 0)
+		take(st, id, 1)
+		toast(player, "Comiste: " .. it.n)
+		remotes.Sfx:FireClient(player, "eat")
+	elseif it.drink then
+		st.water = math.min(100, st.water + it.drink)
+		take(st, id, 1)
+		st.q.drank = true
+		toast(player, "Bebiste agua dulce")
+		remotes.Sfx:FireClient(player, "drink")
+	elseif id == "antorcha" then
+		if st.torch > 0 then
+			return
+		end
+		take(st, id, 1)
+		st.torch = 180
+		torchOn(player, true)
+		toast(player, "Antorcha encendida (3 min)")
+	elseif id == "fogata" or id == "refugio" then
+		place(player, st, id)
+	end
+end
+
+local function craft(player, id)
+	local st = DATA[player]
+	if not st then
+		return
+	end
+	for _, r in ipairs(Items.RECIPES) do
+		if r.id == id then
+			if not Items.canCraft(st, r) then
+				return
+			end
+			for k, v in pairs(r.req) do
+				take(st, k, v)
+			end
+			give(player, st, id, 1, true)
+			toast(player, "Fabricaste: " .. ITEMS[id].n, "good")
+			remotes.Sfx:FireClient(player, "craft")
+			return
+		end
+	end
+end
+
+-- personajes ---------------------------------------------------------------------
+local function spawnPoint(st)
+	local x, z = Layout.SPAWN[1], Layout.SPAWN[2]
+	if st.spawn then
+		x, z = st.spawn[1] + 1.5, st.spawn[2] + 1.5
+	end
+	return CFrame.new(x * S, Layout.tground(x, z) * S + 5, z * S)
+end
+
+local function onCharacter(player, ch)
+	local st = DATA[player]
+	local hum = ch:WaitForChild("Humanoid")
+	local hrp = ch:WaitForChild("HumanoidRootPart")
+	hum.WalkSpeed = Config.WALK
+	hum.MaxSlopeAngle = 70
+	task.defer(function()
+		ch:PivotTo(spawnPoint(st))
+	end)
+	st.food = math.max(st.food, 40)
+	st.water = math.max(st.water, 40)
+	st.en = 100
+	if st.torch > 0 then
+		task.delay(1, torchOn, player, true)
+	end
+	local fall = 0
+	hum.StateChanged:Connect(function(_, new)
+		if new == Enum.HumanoidStateType.Landed then
+			local v = -fall / S
+			if v > 14 then
+				hum:TakeDamage((v - 14) * 5)
+				toast(player, "¡Caída fuerte!", "warn")
+			end
+			fall = 0
+		end
+	end)
+	local conn
+	conn = RunService.Heartbeat:Connect(function()
+		if not hrp.Parent then
+			conn:Disconnect()
+			return
+		end
+		if hum:GetState() == Enum.HumanoidStateType.Freefall then
+			fall = math.min(fall, hrp.AssemblyLinearVelocity.Y)
+		end
+	end)
+	hum.Died:Connect(function()
+		local why = "Despertarás en tu último refugio, débil pero con todo tu equipo."
+		if st.food <= 0 then
+			why = "El hambre te venció. Despertarás en tu último refugio."
+		elseif st.water <= 0 then
+			why = "La sed te venció. Despertarás en tu último refugio."
+		elseif st.cold then
+			why = "El frío de la noche te venció. Usa fogatas, antorchas o un refugio."
+		end
+		toast(player, "Te desmayaste. " .. why, "warn")
+		st.torch = 0
+		task.delay(5, function()
+			if player.Parent then
+				player:LoadCharacter()
+			end
+		end)
+	end)
+end
+
+local function snapshot(player, st)
+	local hum = humanoidOf(player)
+	local placed = {}
+	for _, p in ipairs(st.placed) do
+		table.insert(placed, { k = p.k })
+	end
+	return {
+		hp = hum and hum.Health or 0, food = st.food, water = st.water, en = st.en, inv = st.inv, got = st.got,
+		disc = st.disc, q = st.q, crate = st.crate, placed = placed, torch = st.torch, cold = st.cold, won = st.won,
+		run = st.run, spawn = st.spawn ~= nil,
+	}
+end
+
+-- bucle principal -------------------------------------------------------------------
+local function tick(dt)
+	-- reloj
+	local before = Lighting.ClockTime
+	local t = before + dt * 24 / Config.DAY_SECONDS
+	if t >= 24 then
+		t -= 24
+	end
+	Lighting.ClockTime = t
+	if before < 6 and t >= 6 then
+		workspace:SetAttribute("Day", (workspace:GetAttribute("Day") or 1) + 1)
+		for _, p in ipairs(Players:GetPlayers()) do
+			toast(p, "Amanece el día " .. workspace:GetAttribute("Day"), "good")
+		end
+	end
+	-- lluvia
+	rainNext -= dt
+	if rainNext <= 0 then
+		if rainTarget > 0 then
+			rainTarget = 0
+			rainNext = 150 + math.random() * 200
+			for _, p in ipairs(Players:GetPlayers()) do
+				toast(p, "Deja de llover")
+			end
+		elseif math.random() < 0.45 then
+			rainTarget = 1
+			rainNext = 60 + math.random() * 90
+			for _, p in ipairs(Players:GetPlayers()) do
+				toast(p, "Empieza a llover. Busca refugio.", "warn")
+			end
+		else
+			rainNext = 80 + math.random() * 120
+		end
+	end
+	rain += (rainTarget - rain) * math.min(1, dt * 0.3)
+	workspace:SetAttribute("Rain", rain)
+	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
+	if clouds then
+		clouds.Cover = 0.55 + rain * 0.35
+		clouds.Color = Color3.new(1, 1, 1):Lerp(Color3.fromHex("#7c8590"), rain)
+	end
+	-- jugadores
+	local night = isNight()
+	for player, st in pairs(DATA) do
+		local hum, hrp = humanoidOf(player)
+		if hum and hrp and hum.Health > 0 then
+			local moving = hum.MoveDirection.Magnitude > 0.1
+			local swim = hum:GetState() == Enum.HumanoidStateType.Swimming
+			local running = st.run and moving and not swim
+			local mult = running and 1.6 or 1
+			st.food = math.max(0, st.food - dt * 100 / 900 * mult)
+			st.water = math.max(0, st.water - dt * 100 / 600 * mult)
+			if running then
+				st.en = math.max(0, st.en - 15 * dt)
+			elseif swim and moving then
+				st.en = math.max(0, st.en - 4 * dt)
+			else
+				st.en = math.min(100, st.en + (moving and 8 or 14) * dt)
+			end
+			hum.WalkSpeed = (st.run and st.en > 3) and Config.RUN or Config.WALK
+			if st.torch > 0 then
+				st.torch -= dt
+				if st.torch <= 0 then
+					st.torch = 0
+					torchOn(player, false)
+					toast(player, "Tu antorcha se apagó")
+				end
+			end
+			local warm = st.torch > 0 and rain < 0.6
+			if not warm then
+				for _, m in ipairs(placedFolder:GetChildren()) do
+					local piv = m:GetPivot().Position
+					local d = (piv - hrp.Position).Magnitude / S
+					local k = m:GetAttribute("Kind")
+					if (k == "fogata" and d < 12) or (k == "refugio" and d < 4) then
+						warm = true
+						break
+					end
+				end
+			end
+			st.cold = night and not warm
+			local dmg = 0
+			if st.food <= 0 or st.water <= 0 then
+				dmg += 0.6 * dt
+			end
+			if st.cold then
+				dmg += (0.14 + rain * 0.1) * dt
+			end
+			if swim and st.en <= 0 then
+				dmg += 4 * dt
+			end
+			if dmg > 0 then
+				hum:TakeDamage(dmg)
+			elseif st.food > 40 and st.water > 40 and not st.cold then
+				heal(player, 0.22 * dt)
+			end
+		end
+	end
+end
+
+local function slowTick()
+	local now = os.clock()
+	for _, prop in ipairs(PROPS) do
+		if prop.left <= 0 and prop.respawn and now > prop.respawn then
+			prop.left = prop.max
+			prop.respawn = nil
+			prop.prompt.Enabled = true
+			prop.prompt.ActionText = promptText(prop)
+			setVisible(prop.model, true)
+			showFruit(prop)
+		end
+	end
+	for player, st in pairs(DATA) do
+		local x, _, z = posM(player)
+		if x then
+			for _, p in ipairs(Items.POIS) do
+				if not st.disc[p[1]] and Layout.hyp(x - p[4], z - p[5]) < p[6] then
+					st.disc[p[1]] = 1
+					toast(player, "Descubriste: " .. p[2], "disc")
+					remotes.Sfx:FireClient(player, "disc")
+					task.spawn(save, player)
+				end
+			end
+		end
+		if not st.won then
+			local all = true
+			for _, q in ipairs(Items.QUESTS) do
+				if not q.ok(st) then
+					all = false
+					break
+				end
+			end
+			if all then
+				st.won = true
+				toast(player, "¡Sobreviviste y exploraste toda Tierra Verde!", "disc")
+			end
+		end
+	end
+end
+
+-- arranque ---------------------------------------------------------------------
+function Game.createRemotes()
+	local folder = RS:FindFirstChild("LFRemotes") or Instance.new("Folder")
+	folder.Name = "LFRemotes"
+	folder.Parent = RS
+	for _, n in ipairs({ "State", "Toast", "Sfx", "Craft", "Use", "Drink", "Sprint" }) do
+		local r = folder:FindFirstChild(n) or Instance.new("RemoteEvent")
+		r.Name = n
+		r.Parent = folder
+		remotes[n] = r
+	end
+	placedFolder = Build.folder("Colocados", workspace)
+	pcall(function()
+		store = DataStoreService:GetDataStore(Config.SAVE_KEY)
+	end)
+end
+
+local function addPlayer(player)
+	local st = load(player)
+	DATA[player] = st
+	for _, pl in ipairs(st.placed) do
+		buildPlaced(player, pl)
+	end
+	player.CharacterAdded:Connect(function(ch)
+		onCharacter(player, ch)
+	end)
+	player:LoadCharacter()
+end
+
+function Game.start()
+	workspace:SetAttribute("Day", workspace:GetAttribute("Day") or 1)
+	remotes.Craft.OnServerEvent:Connect(function(p, id)
+		if type(id) == "string" then
+			craft(p, id)
+		end
+	end)
+	remotes.Use.OnServerEvent:Connect(function(p, id)
+		if type(id) == "string" then
+			useItem(p, id)
+		end
+	end)
+	remotes.Sprint.OnServerEvent:Connect(function(p, on)
+		local st = DATA[p]
+		if st then
+			st.run = on == true
+		end
+	end)
+	remotes.Drink.OnServerEvent:Connect(function(p)
+		local w = nearWater(p)
+		if w == "fresh" then
+			drink(p)
+		elseif w == "sea" then
+			toast(p, "El agua del mar es salada. Busca el lago, un río o el pozo.", "warn")
+		end
+	end)
+	Players.PlayerAdded:Connect(addPlayer)
+	for _, p in ipairs(Players:GetPlayers()) do
+		task.spawn(addPlayer, p)
+	end
+	Players.PlayerRemoving:Connect(function(p)
+		save(p)
+		for _, m in ipairs(PLACED[p] or {}) do
+			m:Destroy()
+		end
+		PLACED[p] = nil
+		DATA[p] = nil
+	end)
+	game:BindToClose(function()
+		for p in pairs(DATA) do
+			save(p)
+		end
+	end)
+	local acc, acc2, acc3 = 0, 0, 0
+	RunService.Heartbeat:Connect(function(dt)
+		acc += dt
+		acc2 += dt
+		acc3 += dt
+		if acc >= 0.25 then
+			tick(acc)
+			acc = 0
+		end
+		if acc2 >= 0.5 then
+			acc2 = 0
+			for player, st in pairs(DATA) do
+				remotes.State:FireClient(player, snapshot(player, st))
+			end
+			slowTick()
+		end
+		if acc3 >= 60 then
+			acc3 = 0
+			for p in pairs(DATA) do
+				task.spawn(save, p)
+			end
+		end
+	end)
+end
+
+return Game
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="Script" referent="13">
+        <Properties>
+          <string name="Name">Main</string>
+          <token name="RunContext">0</token>
+          <string name="Source"><![CDATA[--!nonstrict
+-- LAST FRONTIER · Tierra Verde: arranque del servidor.
+-- Construye el personaje, la isla, las construcciones y la naturaleza, y luego deja entrar a los jugadores.
+local here = script.Parent
+local Avatar = require(here:WaitForChild("Avatar"))
+local WorldGen = require(here:WaitForChild("WorldGen"))
+local Structures = require(here:WaitForChild("Structures"))
+local Nature = require(here:WaitForChild("Nature"))
+local Game = require(here:WaitForChild("Game"))
+
+local function status(msg)
+	workspace:SetAttribute("LF_Status", msg)
+	print("[LastFrontier] " .. msg)
+end
+
+status("Preparando…")
+Avatar.install()
+Game.createRemotes()
+
+local t0 = os.clock()
+WorldGen.build(status)
+local world = workspace:FindFirstChild("TierraVerde") or Instance.new("Folder")
+world.Name = "TierraVerde"
+world.Parent = workspace
+status("Construyendo la villa, la aldea y las ruinas…")
+WorldGen.buildExtras(world)
+Structures.build(world, { water = Game.waterSource, crate = Game.crate })
+status("Plantando la selva…")
+local _, trees = Nature.build(world, Game.register)
+print(string.format("[LastFrontier] Isla lista en %.1f s (%d árboles)", os.clock() - t0, trees))
+status("listo")
+Game.start()
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="14">
+        <Properties>
+          <string name="Name">Nature</string>
+          <string name="Source"><![CDATA[--!nonstrict
+-- Naturaleza de bloques: árboles, rocas, maguey, arbustos de jocote y milpas.
+-- Cada recurso que se puede recoger se entrega a register(prop) para que el juego le ponga su aviso.
+local RS = game:GetService("ReplicatedStorage")
+local LF = RS:WaitForChild("LF")
+local Layout = require(LF:WaitForChild("Layout"))
+local Noise = require(LF:WaitForChild("Noise"))
+local Build = require(script.Parent:WaitForChild("Build"))
+
+local Nature = {}
+local box, at, rel, ball = Build.box, Build.at, Build.rel, Build.ball
+local tground, lakeM, slopeAt, nearRiver = Layout.tground, Layout.lakeM, Layout.slopeAt, Layout.nearRiver
+local hyp, sstep = Layout.hyp, Layout.sstep
+local fbm = Noise.fbm
+local M = Enum.Material
+local TAU = math.pi * 2
+local rnd = Noise.rng(7)
+
+local function shade(hex, v)
+	local c = Color3.fromHex(hex)
+	return Color3.new(math.min(1, c.R * v), math.min(1, c.G * v), math.min(1, c.B * v))
+end
+
+local function blocked(x, z, m)
+	for _, f in ipairs(Layout.FLATS) do
+		if hyp(x - f.c[1], z - f.c[2]) < f.r * 0.85 + m then
+			return true
+		end
+	end
+	if Layout.onTrail(x, z, m) then
+		return true
+	end
+	if Layout.inField(x, z, m) then
+		return true
+	end
+	if hyp(x - Layout.POOL[1], z - Layout.POOL[2]) < 14 + m then
+		return true
+	end
+	return false
+end
+
+local TREE = {}
+function TREE.broad(m, b, s, v)
+	box(m, 0.55 * s, 3.8 * s, 0.55 * s, rel(b, 0, 1.9 * s, 0), shade("#6b4a2e", v), M.Wood, { Name = "Tronco" })
+	box(m, 4.6 * s, 2.6 * s, 4.6 * s, rel(b, 0, 5.2 * s, 0, rnd()), shade("#4f8a3a", v), M.LeafyGrass)
+	box(m, 3 * s, 2 * s, 3 * s, rel(b, 1.4 * s, 6 * s, 0.6 * s, rnd()), shade("#5a9640", v), M.LeafyGrass)
+	box(m, 2.6 * s, 1.8 * s, 2.6 * s, rel(b, -1.2 * s, 6.3 * s, -0.8 * s, rnd()), shade("#467f35", v), M.LeafyGrass)
+end
+function TREE.pine(m, b, s, v)
+	box(m, 0.45 * s, 3.4 * s, 0.45 * s, rel(b, 0, 1.7 * s, 0), shade("#6b4a2e", v), M.Wood, { Name = "Tronco" })
+	local tiers = { { 3.6, 1.6, 3.6 }, { 2.7, 1.5, 5.0 }, { 1.8, 1.4, 6.3 }, { 0.9, 1.2, 7.5 } }
+	for i, t in ipairs(tiers) do
+		box(m, t[1] * s, t[2] * s, t[1] * s, rel(b, 0, t[3] * s, 0, (i % 2) * math.pi / 4), shade(i % 2 == 1 and "#2f5d3a" or "#356b41", v), M.LeafyGrass)
+	end
+end
+function TREE.cloud(m, b, s, v)
+	box(m, 0.5 * s, 5 * s, 0.5 * s, rel(b, 0, 2.5 * s, 0), shade("#56483a", v), M.Wood, { Name = "Tronco" })
+	box(m, 0.56 * s, 1.2 * s, 0.56 * s, rel(b, 0, 2.2 * s, 0), shade("#6f9a5a", v), M.Grass)
+	box(m, 4.2 * s, 2.6 * s, 4.2 * s, rel(b, 0, 6.2 * s, 0, rnd()), shade("#2f6b52", v), M.LeafyGrass)
+	box(m, 2.6 * s, 1.8 * s, 2.6 * s, rel(b, 0.9 * s, 7.7 * s, 0, rnd()), shade("#3a7a5e", v), M.LeafyGrass)
+end
+function TREE.palm(m, b, s, v)
+	local x, y = 0, 0
+	for i = 0, 3 do
+		local tilt = 0.06 + i * 0.05
+		local seg = box(m, 0.36 * s, 2.1 * s, 0.36 * s, rel(b, x * s, (y + 1.0) * s, 0, 0, 0, -tilt), shade("#8a6a48", v), M.Wood)
+		if i == 0 then
+			seg.Name = "Tronco"
+		end
+		x += math.sin(tilt) * 2.05
+		y += math.cos(tilt) * 2.05
+	end
+	for k = 0, 6 do
+		local a = k / 7 * TAU
+		local lb = rel(b, x * s, y * s, 0, a) * CFrame.new(1.5 * s * Build.S, 0, 0) * CFrame.Angles(0, 0, -0.35)
+		box(m, 3.3 * s, 0.1 * s, 0.7 * s, lb, shade("#4f9a3c", v), M.LeafyGrass)
+	end
+end
+
+function Nature.build(parent, register)
+	local f = Build.folder("Naturaleza", parent)
+	local trees = Build.folder("Arboles", f)
+	local n = 0
+	-- árboles
+	local step = 9.5
+	for gz = -500, 500, step do
+		for gx = -500, 500, step do
+			local x, z = gx + (rnd() - 0.5) * 8, gz + (rnd() - 0.5) * 8
+			local h = tground(x, z)
+			local skip = h < 1.8 or h > 128 or lakeM(x, z) < 1.12 or nearRiver(x, z, 4)
+			if not skip and h > 72 and hyp(x - Layout.VOLC[1], z - Layout.VOLC[2]) < 200 and rnd() < sstep(72, 96, h) then
+				skip = true
+			end
+			if not skip and (slopeAt(x, z) > 0.85 or blocked(x, z, 4)) then
+				skip = true
+			end
+			if not skip then
+				local fv = fbm(x * 0.011 + 50, z * 0.011 - 20, 3)
+				local dC = hyp(x - Layout.CLOUD[1], z - Layout.CLOUD[2])
+				local dens = 0.18 + fv * 1.6
+				if dC < 130 then
+					dens += 0.7 * (1 - dC / 130)
+				end
+				if h > 90 then
+					dens *= 0.45
+				end
+				local coast = h < 5
+				if coast then
+					dens = 0.22
+				end
+				if rnd() <= dens then
+					local kind = coast and "palm" or (dC < 120 and "cloud") or (h > 55 and "pine") or (rnd() < 0.25 and "pine" or "broad")
+					local s = 0.75 + rnd() * 0.55
+					local m = Build.model("Arbol", trees)
+					local b = at(x, h - 0.2, z, rnd() * TAU)
+					TREE[kind](m, b, s, 0.82 + rnd() * 0.3)
+					register({ kind = "tree", model = m, anchor = m:FindFirstChild("Tronco"), left = 4, max = 4 })
+					n += 1
+					if n % 60 == 0 then
+						task.wait()
+					end
+				end
+			end
+		end
+	end
+	-- rocas
+	local rocks = Build.folder("Rocas", f)
+	local function rock(x, z, big, s)
+		local y = tground(x, z)
+		local m = Build.model(big and "Roca grande" or "Roca", rocks)
+		local c = shade("#8a857b", 0.8 + rnd() * 0.35)
+		local p = box(m, 1.5 * s, 1.0 * s, 1.3 * s, at(x, y + 0.25 * s, z, rnd() * TAU, (rnd() - 0.5) * 0.4, (rnd() - 0.5) * 0.4), c, M.Rock, { Name = "Piedra" })
+		box(m, 1.0 * s, 0.8 * s, 0.9 * s, at(x + 0.4 * s, y + 0.55 * s, z - 0.2 * s, rnd() * TAU, rnd() * 0.5), shade("#8a857b", 0.75 + rnd() * 0.3), M.Slate)
+		if not big then
+			register({ kind = "rock", model = m, anchor = p, left = 3, max = 3 })
+		end
+	end
+	for gz = -500, 500, 20 do
+		for gx = -500, 500, 20 do
+			local x, z = gx + (rnd() - 0.5) * 18, gz + (rnd() - 0.5) * 18
+			local h = tground(x, z)
+			if not (h < 0.6 or lakeM(x, z) < 1.06 or nearRiver(x, z, 2) or blocked(x, z, 2)) then
+				local sl = slopeAt(x, z)
+				local ch = 0.1 + (sl > 0.5 and 0.22 or 0) + (h > 70 and 0.15 or 0)
+				if rnd() <= ch then
+					local big = rnd() < 0.35
+					rock(x, z, big, big and (1.6 + rnd() * 1.6) or (0.55 + rnd() * 0.35))
+				end
+			end
+		end
+		task.wait()
+	end
+	local SP = Layout.SPAWN
+	for _, o in ipairs({ { 8, 4 }, { -6, 10 }, { 12, -6 } }) do
+		rock(SP[1] + o[1], SP[2] + o[2], false, 0.7)
+	end
+	-- maguey y arbustos de jocote
+	local plants = Build.folder("Plantas", f)
+	local mags, bushes = {}, {}
+	for gz = -500, 500, 16 do
+		for gx = -500, 500, 16 do
+			local x, z = gx + (rnd() - 0.5) * 14, gz + (rnd() - 0.5) * 14
+			local h = tground(x, z)
+			if not (h < 3 or h > 75 or lakeM(x, z) < 1.1 or nearRiver(x, z, 3) or slopeAt(x, z) > 0.6 or blocked(x, z, 2)) then
+				local fv = fbm(x * 0.011 + 50, z * 0.011 - 20, 3)
+				local dv = hyp(x - Layout.VILLAGE[1], z - Layout.VILLAGE[2])
+				if fv < 0.02 and rnd() < (dv < 130 and 0.32 or 0.11) then
+					table.insert(mags, { x, z })
+				elseif fv > -0.06 and h < 60 and rnd() < 0.075 then
+					table.insert(bushes, { x, z })
+				end
+			end
+		end
+	end
+	for _, o in ipairs({ { -12, -4 }, { 6, 14 }, { -16, 8 } }) do
+		table.insert(mags, { SP[1] + o[1], SP[2] + o[2] })
+	end
+	for _, o in ipairs({ { 14, 8 }, { -12, 14 } }) do
+		table.insert(bushes, { SP[1] + o[1], SP[2] + o[2] })
+	end
+	for _, p in ipairs(mags) do
+		local x, z = p[1], p[2]
+		local y = tground(x, z) - 0.1
+		local s = 0.9 + rnd() * 0.5
+		local m = Build.model("Maguey", plants)
+		local core = box(m, 0.4 * s, 0.5 * s, 0.4 * s, at(x, y + 0.25 * s, z), "#5f8c7e", M.SmoothPlastic, { Name = "Centro" })
+		for k = 0, 10 do
+			local a = k / 11 * TAU + rnd() * 0.2
+			local tilt = 0.45 + (k % 3) * 0.22
+			local lb = at(x, y, z, a) * CFrame.Angles(0, 0, -tilt) * CFrame.new(0, 0.8 * s * Build.S, 0)
+			box(m, 0.16 * s, 1.6 * s, 0.32 * s, lb, (k % 2 == 1) and "#6f9c8c" or "#5f8c7e", M.SmoothPlastic, { CanCollide = false })
+		end
+		register({ kind = "maguey", model = m, anchor = core, left = 3, max = 3 })
+	end
+	for _, p in ipairs(bushes) do
+		local x, z = p[1], p[2]
+		local y = tground(x, z) - 0.1
+		local s = 0.9 + rnd() * 0.3
+		local m = Build.model("ArbustoJocote", plants)
+		local main = box(m, 2.2 * s, 1.5 * s, 2.2 * s, at(x, y + 0.7 * s, z, rnd() * TAU), "#3f7a33", M.LeafyGrass, { Name = "Arbusto" })
+		box(m, 1.2 * s, 1.1 * s, 1.2 * s, at(x + 0.55 * s, y + 1.1 * s, z + 0.3 * s, rnd()), "#4b8a3a", M.LeafyGrass)
+		local fruits = {}
+		for k = 0, 3 do
+			local a = k / 4 * TAU + rnd()
+			local fx, fz = x + math.cos(a) * 1.15 * s, z + math.sin(a) * 1.15 * s
+			table.insert(fruits, ball(m, 0.16, at(fx, y + (0.55 + rnd() * 0.6) * s, fz), rnd() < 0.5 and "#e8a21f" or "#d9502a", M.SmoothPlastic, { CanCollide = false, Name = "Jocote" }))
+		end
+		register({ kind = "bush", model = m, anchor = main, left = 4, max = 4, fruits = fruits })
+	end
+	-- milpas
+	local maize = Build.folder("Milpas", f)
+	for _, fl in ipairs(Layout.FIELDS) do
+		local m = Build.model("Milpa", maize)
+		for a = 0, 6 do
+			for bb = 0, 5 do
+				local x = fl.x - fl.w / 2 + 1.5 + a * (fl.w - 3) / 6 + (rnd() - 0.5) * 0.6
+				local z = fl.z - fl.d / 2 + 1.5 + bb * (fl.d - 3) / 5 + (rnd() - 0.5) * 0.6
+				local y = tground(x, z) - 0.05
+				local s = 0.85 + rnd() * 0.35
+				local b = at(x, y, z, rnd() * TAU)
+				box(m, 0.08 * s, 2.2 * s, 0.08 * s, rel(b, 0, 1.1 * s, 0), "#8aa04a", M.Grass, { CanCollide = false })
+				box(m, 0.9 * s, 0.04, 0.14 * s, rel(b, 0.4 * s, 0.8 * s, 0, 0, 0, -0.35), "#7f9c44", M.Grass, { CanCollide = false })
+				box(m, 0.9 * s, 0.04, 0.14 * s, rel(b, -0.4 * s, 1.3 * s, 0, 0.4, 0, 0.35), "#7f9c44", M.Grass, { CanCollide = false })
+				box(m, 0.14 * s, 0.35 * s, 0.14 * s, rel(b, 0.1 * s, 1.35 * s, 0, 0, 0, -0.3), "#e8cf5a", M.SmoothPlastic, { CanCollide = false, Name = "Elote" })
+			end
+		end
+		local anchor = box(m, 1, 1, 1, at(fl.x, tground(fl.x, fl.z) + 1, fl.z), "#ffffff", M.SmoothPlastic, { Transparency = 1, CanCollide = false, Name = "Centro" })
+		register({ kind = "field", model = m, anchor = anchor, left = 6, max = 6, range = math.max(fl.w, fl.d) / 2 + 1 })
+		task.wait()
+	end
+	return f, n
+end
+
+return Nature
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="15">
+        <Properties>
+          <string name="Name">Structures</string>
+          <string name="Source"><![CDATA[--!nonstrict
+-- Construcciones de Tierra Verde: villa, aldea, ruinas estilo Tikal, cueva, restos del avión y puentes.
+local RS = game:GetService("ReplicatedStorage")
+local LF = RS:WaitForChild("LF")
+local Layout = require(LF:WaitForChild("Layout"))
+local Noise = require(LF:WaitForChild("Noise"))
+local Build = require(script.Parent:WaitForChild("Build"))
+
+local Structures = {}
+local box, at, rel, cyl, ball = Build.box, Build.at, Build.rel, Build.cyl, Build.ball
+local tground = Layout.tground
+local M = Enum.Material
+local TAU = math.pi * 2
+local rnd = Noise.rng(97)
+
+local ADOBE, TILE, DARK, WOOD = "#c9a27a", "#9c3d28", "#2b211a", "#7a5534"
+local THATCH, STONE = "#b49a5c", "#9b978a"
+local YELLOW, TRIM = "#e9b93a", "#f3ecd9"
+
+local function house(f, x, z, a, broken)
+	local y = tground(x, z) - 0.15
+	local b = at(x, y, z, -a)
+	local m = Build.model("Casa", f)
+	if not broken then
+		box(m, 7, 3.2, 6, rel(b, 0, 1.6, 0), ADOBE, M.Plaster)
+		Build.gable(m, 7.8, 1.9, 6.9, rel(b, 0, 3.2, 0), TILE, M.ClayRoofTiles)
+		box(m, 1.1, 2, 0.12, rel(b, 0, 1, 3.02), DARK, M.WoodPlanks)
+		box(m, 0.9, 0.8, 0.12, rel(b, -2.2, 1.8, 3.02), DARK, M.WoodPlanks)
+		box(m, 0.9, 0.8, 0.12, rel(b, 2.2, 1.8, 3.02), DARK, M.WoodPlanks)
+	else
+		box(m, 7, 2.4, 0.4, rel(b, 0, 1.2, -2.8), ADOBE, M.Plaster)
+		box(m, 0.4, 1.7, 6, rel(b, -3.3, 0.85, 0), ADOBE, M.Plaster)
+		box(m, 2.6, 1.1, 0.4, rel(b, 2.2, 0.55, 2.8), ADOBE, M.Plaster)
+		for _ = 1, 5 do
+			box(m, 0.4 + rnd() * 0.6, 0.25, 0.3 + rnd() * 0.5, rel(b, (rnd() - 0.5) * 5, 0.12, (rnd() - 0.5) * 4, rnd() * 3), ADOBE, M.Plaster)
+		end
+		box(m, 4, 0.12, 0.25, rel(b, 1, 1.1, 0, 0, 0, 0.4), WOOD, M.Wood)
+	end
+end
+
+local function rancho(f, x, z, a)
+	local y = tground(x, z) - 0.15
+	local b = at(x, y, z, -a)
+	local m = Build.model("Rancho", f)
+	box(m, 5, 2.4, 5, rel(b, 0, 1.2, 0), "#b98e62", M.Plaster)
+	box(m, 1, 1.8, 0.12, rel(b, 0, 0.9, 2.52), DARK, M.WoodPlanks)
+	Build.pyramid(m, 6.2, 2.9, rel(b, 0, 2.4, 0), THATCH, M.Grass, 5)
+end
+
+local function water(f, hooks, x, z, name, r)
+	local y = tground(x, z)
+	local w = box(f, r * 1.6, 0.2, r * 1.6, at(x, y + 0.7, z), "#4a9fd0", M.Glass, { Transparency = 0.25, CanCollide = false, Name = "Agua" })
+	hooks.water(w, name)
+	return w, y
+end
+
+local function villa(f, hooks)
+	local V = Layout.VILLA
+	-- iglesia colonial amarilla (estilo Antigua)
+	do
+		local x, z = -250, -84
+		local y = tground(x, z) - 0.2
+		local b = at(x, y, z, 0)
+		local m = Build.model("Iglesia", f)
+		box(m, 9, 7, 16, rel(b, 0, 3.5, 0), YELLOW, M.Plaster)
+		box(m, 11, 10, 1, rel(b, 0, 5, 8.4), YELLOW, M.Plaster)
+		box(m, 11.4, 0.5, 1.3, rel(b, 0, 10, 8.4), TRIM, M.Plaster)
+		box(m, 11.4, 0.4, 1.3, rel(b, 0, 6.8, 8.4), TRIM, M.Plaster)
+		for _, ox in ipairs({ -4.6, -1.8, 1.8, 4.6 }) do
+			box(m, 0.6, 10, 0.4, rel(b, ox, 5, 9.0), TRIM, M.Plaster)
+		end
+		box(m, 1.8, 3.2, 0.15, rel(b, 0, 1.6, 8.95), DARK, M.WoodPlanks)
+		box(m, 1.2, 1.2, 0.15, rel(b, 0, 6.6, 8.95), DARK, M.Glass)
+		box(m, 4, 1.4, 1, rel(b, 0, 10.9, 8.4), YELLOW, M.Plaster)
+		for _, sx in ipairs({ -6.5, 6.5 }) do
+			box(m, 3.6, 14, 3.6, rel(b, sx, 7, 7), YELLOW, M.Plaster)
+			box(m, 3.8, 0.4, 3.8, rel(b, sx, 12.2, 7), TRIM, M.Plaster)
+			box(m, 1.2, 1.6, 3.7, rel(b, sx, 11.6 - 2.2, 7), DARK, M.Slate)
+			box(m, 3.7, 1.6, 1.2, rel(b, sx, 11.6 - 2.2, 7), DARK, M.Slate)
+			Build.pyramid(m, 3.2, 3, rel(b, sx, 14, 7), "#c9b070", M.Plaster, 4)
+		end
+		Build.gable(m, 16.6, 2.6, 9.6, rel(b, 0, 7, 0, math.pi / 2), TILE, M.ClayRoofTiles)
+	end
+	for _, h in ipairs({ { -226, -48, 0.2, false }, { -274, -44, -0.15, false }, { -262, -24, 0, true }, { -236, -26, 0.1, false }, { -283, -66, 0.5, true }, { -220, -72, -0.4, true } }) do
+		house(f, h[1], h[2], h[3], h[4])
+	end
+	-- pila
+	local y = tground(V[1], V[2])
+	cyl(f, 1.75, 0.9, at(V[1], y + 0.45, V[2]), STONE, M.Cobblestone)
+	cyl(f, 0.3, 1.8, at(V[1], y + 0.9, V[2]), STONE, M.Cobblestone)
+	local w = box(f, 2.6, 0.1, 2.6, at(V[1], y + 0.85, V[2]), "#4a9fd0", M.Glass, { Transparency = 0.2, CanCollide = false, Name = "Agua" })
+	hooks.water(w, "la pila")
+end
+
+local function aldea(f, hooks)
+	local V = Layout.VILLAGE
+	for i = 0, 4 do
+		local a = i / 5 * TAU + 0.35
+		rancho(f, V[1] + math.cos(a) * 17, V[2] + math.sin(a) * 17, a + math.pi / 2)
+	end
+	local y = tground(V[1], V[2])
+	cyl(f, 1.25, 1, at(V[1], y + 0.5, V[2]), STONE, M.Cobblestone)
+	box(f, 0.2, 2.4, 0.2, at(V[1] - 1.1, y + 1.2, V[2]), WOOD, M.Wood)
+	box(f, 0.2, 2.4, 0.2, at(V[1] + 1.1, y + 1.2, V[2]), WOOD, M.Wood)
+	box(f, 2.6, 0.2, 0.2, at(V[1], y + 2.35, V[2]), WOOD, M.Wood)
+	local w = box(f, 1.7, 0.1, 1.7, at(V[1], y + 0.8, V[2]), "#1e4a63", M.Glass, { Transparency = 0.1, CanCollide = false, Name = "Agua" })
+	hooks.water(w, "el pozo")
+	for _, fl in ipairs(Layout.FIELDS) do
+		local fy = tground(fl.x, fl.z)
+		for _, s in ipairs({ -1, 1 }) do
+			box(f, fl.w, 0.12, 0.12, at(fl.x, fy + 0.8, fl.z + s * (fl.d / 2 + 0.6)), WOOD, M.Wood)
+			box(f, 0.12, 0.12, fl.d, at(fl.x + s * (fl.w / 2 + 0.6), fy + 0.8, fl.z), WOOD, M.Wood)
+			for k = 0, 4 do
+				local t = k / 4 - 0.5
+				box(f, 0.15, 1, 0.15, at(fl.x + t * fl.w, fy + 0.5, fl.z + s * (fl.d / 2 + 0.6)), WOOD, M.Wood)
+			end
+		end
+	end
+end
+
+-- Ruinas Mayas estilo Tikal
+local function ruinas(f)
+	local rx, rz = Layout.RUINS[1], Layout.RUINS[2]
+	local b = tground(rx, rz) - 0.05
+	local m = Build.model("RuinasMayas", f)
+	local SC = { "#857f70", "#7a7566", "#8f8a79", "#716c5f", "#807a69" }
+	local function sc()
+		return SC[math.floor(rnd() * #SC) + 1]
+	end
+	local function stone(w, h, d, x, y, z, c, ry, mat)
+		return box(m, w, h, d, at(x, y, z, ry or 0), c or sc(), mat or M.Limestone)
+	end
+	local function moss(w, h, d, x, y, z)
+		return box(m, w, h, d, at(x, y, z), rnd() < 0.5 and "#5f7f36" or "#4d6e2e", M.LeafyGrass, { CanCollide = false })
+	end
+	local function temple(cx, cz, dir, n, h0, h1, th, sw)
+		for i = 0, n - 1 do
+			local hs = h0 + (h1 - h0) * i / (n - 1)
+			local y = b + th * i
+			stone(hs * 2, th, hs * 2, cx, y + th / 2, cz, nil, 0, M.Slate)
+			stone(hs * 2 - 0.3, 0.35, hs * 2 - 0.3, cx, y + th - 0.17, cz, "#9a9481", 0, M.Limestone)
+			for _ = 1, 12 do
+				local side = math.floor(rnd() * 4)
+				local t = (rnd() - 0.5) * hs * 1.6
+				local ox = side < 2 and ((side == 1 and 1 or -1) * (hs + 0.05)) or t
+				local oz = side < 2 and t or ((side == 2 and 1 or -1) * (hs + 0.05))
+				moss(0.25 + rnd() * 0.6, 0.15 + rnd() * 1.6, 0.25 + rnd() * 0.6, cx + ox, y + th - 0.4 - rnd() * 0.6, cz + oz)
+			end
+		end
+		local top = b + th * n
+		local xe = cx + dir * h1
+		local run = math.max(h0 + 2 - h1, n * th / 1.7)
+		local xs = xe + dir * run
+		local ns = math.floor(n * th / 0.45 + 0.5)
+		for k = 0, ns - 1 do
+			local t = (k + 1) / ns
+			local x = xs + (xe - xs) * (k + 0.5) / ns
+			local hgt = n * th * t
+			stone(run / ns + 0.03, hgt, sw, x, b + hgt / 2, cz, (k % 2 == 1) and "#8f8a78" or "#9a9583", 0, M.Limestone).CanCollide = false
+		end
+		stone(run + 0.4, n * th * 0.5, 0.5, (xs + xe) / 2, b + n * th * 0.25, cz - sw / 2 - 0.25, "#8a8576")
+		stone(run + 0.4, n * th * 0.5, 0.5, (xs + xe) / 2, b + n * th * 0.25, cz + sw / 2 + 0.25, "#8a8576")
+		-- rampa invisible sobre la escalinata para poder subir caminando
+		local S = Build.S
+		local mid = Vector3.new((xs + xe) / 2 * S, (b + n * th / 2 + 0.25) * S, cz * S)
+		local toward = Vector3.new((xe - xs), 0, 0).Unit
+		local rp = Instance.new("WedgePart")
+		rp.Anchored = true
+		rp.Transparency = 1
+		rp.Size = Vector3.new(sw * S, n * th * S, run * S)
+		rp.CFrame = CFrame.lookAt(mid, mid - toward)
+		rp.Name = "RampaEscalinata"
+		rp.Parent = m
+		-- santuario con crestería
+		local sd, sh = h1 * 1.25, th * 1.9
+		local sx = cx - dir * h1 * 0.25
+		stone(sd, sh, h1 * 1.7, sx, top + sh / 2, cz, nil, 0, M.Slate)
+		stone(sd + 0.4, 0.4, h1 * 1.7 + 0.4, sx, top + sh, cz, "#9a9481")
+		box(m, 0.2, sh * 0.6, h1 * 0.45, at(sx + dir * (sd / 2 + 0.02), top + sh * 0.3, cz), "#1c1712", M.Slate)
+		local cw, ch = h1 * 1.35, th * 2.2
+		local cxx = sx - dir * sd * 0.2
+		stone(sd * 0.45, ch, cw, cxx, top + sh + ch / 2, cz, nil, 0, M.Slate)
+		stone(sd * 0.38, ch * 0.45, cw * 0.7, cxx, top + sh + ch + ch * 0.22, cz)
+		for _, zz in ipairs({ -cw * 0.25, cw * 0.25 }) do
+			box(m, 0.15, ch * 0.35, cw * 0.16, at(cxx + dir * (sd * 0.225 + 0.02), top + sh + ch * 0.55, cz + zz), "#4a4438", M.Slate)
+		end
+		for _ = 1, 6 do
+			moss(0.3 + rnd() * 0.5, 0.2 + rnd() * 0.8, 0.3 + rnd() * 0.5, sx + (rnd() - 0.5) * sd, top + sh + 0.2, cz + (rnd() - 0.5) * h1 * 1.5)
+		end
+	end
+	temple(rx + 12, rz, -1, 9, 12, 4.6, 3, 5.5)
+	temple(rx - 30, rz, 1, 6, 7.5, 3.4, 2.4, 4)
+	box(m, 32, 0.16, 30, at(rx - 3, b + 0.1, rz), "#8f8878", M.Cobblestone)
+	-- acrópolis norte
+	stone(22, 1.6, 9, rx - 6, b + 0.8, rz - 27)
+	for k = 0, 2 do
+		local x = rx - 14 + k * 8
+		stone(4.5, 3.4, 4, x, b + 1.6 + 1.7, rz - 28, nil, 0, M.Slate)
+		box(m, 1.1, 1.8, 0.15, at(x, b + 2.5, rz - 25.95), "#1c1712", M.Slate)
+	end
+	local function ruinWall(x0, z0, len, ax, h)
+		for k = 0, len - 1 do
+			local hh = h
+			if rnd() < 0.35 then
+				hh = math.max(0, h - math.floor(rnd() * h))
+			end
+			for j = 0, hh - 1 do
+				if rnd() >= 0.12 then
+					local x = x0 + (ax and k * 1.2 or 0)
+					local z = z0 + (ax and 0 or k * 1.2)
+					stone(1.18, 0.9, 1.1, x + (rnd() - 0.5) * 0.08, b + 0.45 + j * 0.9, z + (rnd() - 0.5) * 0.08, nil, (rnd() - 0.5) * 0.08)
+				end
+			end
+		end
+	end
+	ruinWall(rx - 24, rz - 20, 9, true, 3)
+	ruinWall(rx + 2, rz + 22, 8, true, 2)
+	ruinWall(rx - 26, rz + 16, 6, false, 3)
+	ruinWall(rx + 30, rz - 14, 7, false, 2)
+	for _ = 1, 26 do
+		local a, r = rnd() * TAU, 22 + rnd() * 16
+		local x, z = rx + math.cos(a) * r, rz + math.sin(a) * r
+		local s = 0.6 + rnd() * 0.7
+		stone(s * 1.3, s * 0.8, s, x, tground(x, z) + s * 0.35, z, nil, rnd() * TAU)
+	end
+	for _, o in ipairs({ { -7, -6 }, { -7, 6 }, { -16, -6 }, { -16, 6 } }) do
+		stone(1.3, 3.4, 0.6, rx + o[1], b + 1.7, rz + o[2], "#8f8670")
+		cyl(m, 0.8, 0.6, at(rx + o[1] + (o[1] > -10 and -1.6 or 1.6), b + 0.3, rz + o[2]), "#8f8670", M.Limestone)
+	end
+end
+
+local function cueva(f, hooks)
+	local x, z = Layout.CAVE[1], Layout.CAVE[2]
+	local y = tground(x, z)
+	local m = Build.model("CuevaDelEco", f)
+	box(m, 0.3, 5.2, 7.2, at(x + 3.2, y + 2.6, z), "#050505", M.SmoothPlastic, { CanCollide = false })
+	for _, r in ipairs({ { 3, 1.2, -5, 2.6 }, { 3, 1.2, 5, 2.6 }, { 3.6, 5.6, 0, 3.2 }, { 4, 4, -4, 2.4 }, { 4, 4, 4, 2.4 } }) do
+		box(m, r[4] * 1.7, r[4] * 1.5, r[4] * 1.7, at(x + r[1], y + r[2], z + r[3], rnd() * TAU, rnd() * 0.4), "#6c6a64", M.Rock)
+	end
+	for _ = 1, 4 do
+		box(m, 0.5, 1.2 + rnd() * 1.4, 0.5, at(x + 1.5 + rnd() * 1.2, y + 0.6, z + (rnd() - 0.5) * 4.5, rnd()), "#8b867c", M.Rock)
+	end
+	local sx, sz = x - 6, z + 4
+	local w, sy = water(m, hooks, sx, sz, "el manantial", 1.4)
+	w.CFrame = at(sx, sy + 0.08, sz)
+	for i = 0, 6 do
+		local a = i / 7 * TAU
+		box(m, 0.6, 0.45, 0.6, at(sx + math.cos(a) * 1.6, sy + 0.15, sz + math.sin(a) * 1.6, a), STONE, M.Rock)
+	end
+end
+
+local function manantialNuboso(f, hooks)
+	local sx, sz = Layout.CLOUD[1] + 8, Layout.CLOUD[2] + 6
+	local w, sy = water(f, hooks, sx, sz, "el manantial", 1.4)
+	w.CFrame = at(sx, sy + 0.08, sz)
+	for i = 0, 6 do
+		local a = i / 7 * TAU
+		box(f, 0.6, 0.45, 0.6, at(sx + math.cos(a) * 1.6, sy + 0.15, sz + math.sin(a) * 1.6, a), STONE, M.Rock)
+	end
+end
+
+local function avion(f, hooks)
+	local x, z = Layout.CRASH[1], Layout.CRASH[2]
+	local y = tground(x, z)
+	local a = 0.6
+	local b = at(x, y, z, -a)
+	local m = Build.model("RestosDelAvion", f)
+	cyl(m, 1.05, 8, rel(b, 0, 1.2, 0, 0, 0, -0.08) * CFrame.Angles(0, 0, -math.pi / 2), "#e6e6e0", M.Metal)
+	cyl(m, 1.1, 2.2, rel(b, -1.2, 1.3, 0, 0, 0, -0.08) * CFrame.Angles(0, 0, -math.pi / 2), "#b8342a", M.Metal)
+	ball(m, 1.05, rel(b, -4.2, 1.45, 0), "#cfcfc8", M.Metal)
+	box(m, 1.6, 2.4, 0.15, rel(b, 3.8, 2.4, 0, 0, 0, -0.3), "#e6e6e0", M.Metal)
+	box(m, 1.2, 0.12, 4, rel(b, 3.6, 1.6, 0), "#e6e6e0", M.Metal)
+	box(m, 1.6, 0.16, 5.5, rel(b, -1, 1.1, -3.6, 0, 0.25, 0), "#e6e6e0", M.CorrodedMetal)
+	box(m, 1.6, 0.16, 4.5, rel(b, 4, 0.15, 6.5, 0.8), "#d8d8d0", M.CorrodedMetal)
+	local sm = Instance.new("Smoke")
+	sm.Color = Color3.fromHex("#6f6a66")
+	sm.Opacity = 0.25
+	sm.RiseVelocity = 4
+	sm.Size = 3
+	sm.Parent = box(m, 0.5, 0.5, 0.5, rel(b, -4.6, 2, 0), "#333333", M.Metal, { Transparency = 1, CanCollide = false })
+	-- caja de suministros
+	local cx, cz = x + 6, z + 8
+	local cy = tground(cx, cz)
+	local crate = box(m, 1.2, 0.8, 0.9, at(cx, cy + 0.4, cz), "#8b6a3e", M.WoodPlanks, { Name = "Caja" })
+	box(m, 1.24, 0.12, 0.94, at(cx, cy + 0.5, cz), "#5a4632", M.Wood)
+	local lid = box(m, 1.2, 0.12, 0.9, at(cx, cy + 0.86, cz), "#8b6a3e", M.WoodPlanks, { Name = "Tapa" })
+	hooks.crate(crate, lid)
+	-- fogata apagada
+	local fx, fz = x - 7, z + 5
+	local fy = tground(fx, fz)
+	for i = 0, 7 do
+		local aa = i / 8 * TAU
+		box(m, 0.5, 0.35, 0.5, at(fx + math.cos(aa) * 0.9, fy + 0.12, fz + math.sin(aa) * 0.9, aa), STONE, M.Rock)
+	end
+	for i = 0, 2 do
+		box(m, 1.3, 0.2, 0.2, at(fx, fy + 0.2, fz, i), "#2e241c", M.Wood)
+	end
+end
+
+local function fumarola(f)
+	local V = Layout.VOLC
+	local y = tground(V[1], V[2])
+	local p = box(f, 2, 1, 2, at(V[1], y + 1, V[2]), "#333333", M.Basalt, { Transparency = 1, CanCollide = false, Name = "Fumarola" })
+	local sm = Instance.new("Smoke")
+	sm.Color = Color3.fromHex("#d8d2cc")
+	sm.Opacity = 0.18
+	sm.RiseVelocity = 9
+	sm.Size = 25
+	sm.Parent = p
+	local l = Instance.new("PointLight")
+	l.Color = Color3.fromHex("#ff7a2a")
+	l.Range = 40
+	l.Brightness = 3
+	l.Parent = p
+end
+
+local function puentes(f)
+	for _, L in ipairs(Layout.TRAILS) do
+		for _, R in ipairs(Layout.RIVERS) do
+			local run = nil
+			local function flush()
+				if not run then
+					return
+				end
+				local i, p = run.i, L.p
+				local pa, pb = p[math.max(1, i - 1)], p[math.min(#p, i + 1)]
+				local ang = math.atan2(pb[2] - pa[2], pb[1] - pa[1])
+				local half = R.hw + 5
+				local cx, cz = p[i][1], p[i][2]
+				local ex, ez = math.cos(ang) * half, math.sin(ang) * half
+				local s = Layout.lerp(R.s0, R.s1, run.t)
+				local t0 = math.max(tground(cx - ex, cz - ez) + 0.12, s + 0.5)
+				local t1 = math.max(tground(cx + ex, cz + ez) + 0.12, s + 0.5)
+				local tilt = math.atan2(t1 - t0, 2 * half)
+				local base = at(cx, (t0 + t1) / 2, cz, -ang) * CFrame.Angles(0, 0, tilt)
+				box(f, 2 * half, 0.3, 3.2, rel(base, 0, -0.15, 0), WOOD, M.WoodPlanks)
+				box(f, 2 * half, 0.12, 0.12, rel(base, 0, 0.85, 1.5), "#5e4128", M.Wood)
+				box(f, 2 * half, 0.12, 0.12, rel(base, 0, 0.85, -1.5), "#5e4128", M.Wood)
+				run = nil
+			end
+			for i = 1, #L.p do
+				local d, t = Layout.near(R.L, L.p[i][1], L.p[i][2], R.hw + 2)
+				if d and d < R.hw + 1.5 then
+					if not run or d < run.d then
+						run = { i = i, d = d, t = t }
+					end
+				else
+					flush()
+				end
+			end
+			flush()
+		end
+	end
+end
+
+-- hooks.water(part, nombre) y hooks.crate(part, tapa) los registra el juego
+function Structures.build(parent, hooks)
+	local f = Build.folder("Construcciones", parent)
+	villa(f, hooks)
+	task.wait()
+	aldea(f, hooks)
+	task.wait()
+	ruinas(f)
+	task.wait()
+	cueva(f, hooks)
+	manantialNuboso(f, hooks)
+	avion(f, hooks)
+	fumarola(f)
+	puentes(f)
+	return f
+end
+
+return Structures
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="16">
+        <Properties>
+          <string name="Name">WorldGen</string>
+          <string name="Source"><![CDATA[--!nonstrict
+-- Genera el terreno de Roblox (Terrain:WriteVoxels) a partir de la isla de Layout.
+local RS = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+local LF = RS:WaitForChild("LF")
+local Config = require(LF:WaitForChild("Config"))
+local Layout = require(LF:WaitForChild("Layout"))
+local Build = require(script.Parent:WaitForChild("Build"))
+
+local WorldGen = {}
+local S = Config.S
+local Terrain = workspace.Terrain
+local RES = 4 -- studs por vóxel
+local floor, ceil, min, max = math.floor, math.ceil, math.min, math.max
+
+local MAT = {
+	Grass = Enum.Material.Grass, LeafyGrass = Enum.Material.LeafyGrass, Sand = Enum.Material.Sand,
+	Mud = Enum.Material.Mud, Rock = Enum.Material.Rock, Ground = Enum.Material.Ground,
+	Pavement = Enum.Material.Pavement, Sandstone = Enum.Material.Sandstone, Basalt = Enum.Material.Basalt,
+	CrackedLava = Enum.Material.CrackedLava,
+}
+
+function WorldGen.setLooks()
+	local function mc(m, hex)
+		Terrain:SetMaterialColor(m, Color3.fromHex(hex))
+	end
+	mc(Enum.Material.Grass, "#5f8c3e")
+	mc(Enum.Material.LeafyGrass, "#356b48")
+	mc(Enum.Material.Sand, "#d8c690")
+	mc(Enum.Material.Mud, "#6b6247")
+	mc(Enum.Material.Rock, "#7d776d")
+	mc(Enum.Material.Ground, "#a88b5e")
+	mc(Enum.Material.Pavement, "#a58f71")
+	mc(Enum.Material.Sandstone, "#6f5a4b")
+	mc(Enum.Material.Basalt, "#5d4d4c")
+	mc(Enum.Material.Cobblestone, "#8f8878")
+	Terrain.WaterColor = Color3.fromHex("#1f5f6a")
+	Terrain.WaterTransparency = 0.55
+	Terrain.WaterReflectance = 0.6
+	Terrain.WaterWaveSize = 0.12
+	Terrain.WaterWaveSpeed = 8
+	Terrain.Decoration = true
+
+	local clouds = Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+	clouds.Cover = 0.55
+	clouds.Density = 0.7
+	clouds.Parent = Terrain
+
+	local atm = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+	atm.Density = 0.28
+	atm.Offset = 0.12
+	atm.Color = Color3.fromHex("#c7dbe8")
+	atm.Decay = Color3.fromHex("#6c8aa0")
+	atm.Glare = 0.25
+	atm.Haze = 1.2
+	atm.Parent = Lighting
+	if not Lighting:FindFirstChildOfClass("Sky") then
+		local sky = Instance.new("Sky")
+		sky.SunAngularSize = 14
+		sky.Parent = Lighting
+	end
+	if not Lighting:FindFirstChildOfClass("BloomEffect") then
+		local b = Instance.new("BloomEffect")
+		b.Intensity = 0.35
+		b.Size = 28
+		b.Threshold = 1.6
+		b.Parent = Lighting
+		local sr = Instance.new("SunRaysEffect")
+		sr.Intensity = 0.06
+		sr.Parent = Lighting
+		local cc = Instance.new("ColorCorrectionEffect")
+		cc.Saturation = 0.12
+		cc.Contrast = 0.05
+		cc.Parent = Lighting
+	end
+	Lighting.EnvironmentDiffuseScale = 0.6
+	Lighting.EnvironmentSpecularScale = 0.4
+end
+
+-- material de cada nodo de la rejilla de 4 m
+local NODE = nil
+local function buildNodeMaterials(progress)
+	local G, CELL, HALF = Layout.G, Layout.CELL, Layout.HALF
+	NODE = table.create(G * G, MAT.Grass)
+	for j = 0, G - 1 do
+		for i = 0, G - 1 do
+			local x, z = -HALF + i * CELL, -HALF + j * CELL
+			local h = Layout.gridH(i, j)
+			local hl = Layout.gridH(max(0, i - 1), j)
+			local hr = Layout.gridH(min(G - 1, i + 1), j)
+			local hu = Layout.gridH(i, max(0, j - 1))
+			local hd = Layout.gridH(i, min(G - 1, j + 1))
+			local sl = Layout.hyp(hr - hl, hd - hu) / (2 * CELL)
+			local _, m = Layout.surface(x, z, h, sl)
+			if h < -1 then
+				m = "Sand"
+			end
+			NODE[j * G + i + 1] = MAT[m] or MAT.Grass
+		end
+		if j % 8 == 0 then
+			if progress then
+				progress("Pintando el suelo… " .. floor(j / G * 100) .. "%")
+			end
+			task.wait()
+		end
+	end
+end
+local function nodeMat(xm, zm)
+	local G, CELL, HALF = Layout.G, Layout.CELL, Layout.HALF
+	local i = floor((xm + HALF) / CELL + 0.5)
+	local j = floor((zm + HALF) / CELL + 0.5)
+	if i < 0 or j < 0 or i >= G or j >= G then
+		return MAT.Sand
+	end
+	return NODE[j * G + i + 1]
+end
+
+-- terreno completo de la isla
+function WorldGen.buildTerrain(progress)
+	local half = Layout.HALF * S -- studs
+	local nCols = floor(2 * half / RES) -- columnas por lado
+	local CH = 32 -- columnas por trozo
+	local total = math.ceil(nCols / CH) ^ 2
+	local done = 0
+	for cz = 0, nCols - 1, CH do
+		for cx = 0, nCols - 1, CH do
+			local nx, nz = min(CH, nCols - cx), min(CH, nCols - cz)
+			local gy = table.create(nx * nz, 0)
+			local wl = table.create(nx * nz, false)
+			local mt = table.create(nx * nz, MAT.Grass)
+			local lo, hi = 1e9, -1e9
+			for k = 0, nz - 1 do
+				for i = 0, nx - 1 do
+					local xs = -half + (cx + i + 0.5) * RES
+					local zs = -half + (cz + k + 0.5) * RES
+					local xm, zm = xs / S, zs / S
+					local g = Layout.tground(xm, zm) * S
+					local idx = k * nx + i + 1
+					gy[idx] = g
+					mt[idx] = nodeMat(xm, zm)
+					local top = g
+					if g < 16.5 * S then
+						local lvl = Layout.waterInfo(xm, zm)
+						if lvl and lvl * S > g then
+							wl[idx] = lvl * S
+							top = lvl * S
+						end
+					end
+					lo = min(lo, g)
+					hi = max(hi, top)
+				end
+			end
+			local y0 = floor(lo / RES) * RES - 2 * RES
+			local y1 = ceil(hi / RES) * RES + RES
+			local ny = floor((y1 - y0) / RES)
+			local mats, occs = table.create(nx), table.create(nx)
+			for i = 1, nx do
+				local mx, ox = table.create(ny), table.create(ny)
+				for y = 1, ny do
+					mx[y] = table.create(nz, Enum.Material.Air)
+					ox[y] = table.create(nz, 0)
+				end
+				mats[i], occs[i] = mx, ox
+			end
+			for k = 1, nz do
+				for i = 1, nx do
+					local idx = (k - 1) * nx + i
+					local g, w, m = gy[idx], wl[idx], mt[idx]
+					local mx, ox = mats[i], occs[i]
+					for y = 1, ny do
+						local vb = y0 + (y - 1) * RES
+						if vb >= g + RES and not (w and vb < w) then
+							break
+						end
+						local fill = (g - vb) / RES
+						if fill >= 1 then
+							mx[y][k] = (g - vb > 3 * RES) and Enum.Material.Rock or m
+							ox[y][k] = 1
+						elseif fill > 0.05 then
+							mx[y][k] = m
+							ox[y][k] = fill
+						elseif w and vb < w then
+							mx[y][k] = Enum.Material.Water
+							ox[y][k] = math.clamp((w - vb) / RES, 0.05, 1)
+						end
+					end
+				end
+			end
+			local x0 = -half + cx * RES
+			local z0 = -half + cz * RES
+			local region = Region3.new(Vector3.new(x0, y0, z0), Vector3.new(x0 + nx * RES, y0 + ny * RES, z0 + nz * RES))
+			Terrain:WriteVoxels(region, RES, mats, occs)
+			done += 1
+			if progress and done % 4 == 0 then
+				progress("Levantando la isla… " .. floor(done / total * 100) .. "%")
+			end
+			task.wait()
+		end
+	end
+end
+
+-- mar lejano (fuera del terreno), límites invisibles y la cascada
+function WorldGen.buildExtras(folder)
+	local half = Layout.HALF * S
+	local far = 6000
+	for i = 0, 3 do
+		local a = i * math.pi / 2
+		local cf = CFrame.Angles(0, a, 0) * CFrame.new(0, -0.6, -(half + far / 2))
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.Size = Vector3.new(2 * half + 2 * far, 1, far)
+		p.CFrame = cf
+		p.Color = Color3.fromHex("#17506e")
+		p.Material = Enum.Material.Glass
+		p.Transparency = 0.15
+		p.Name = "MarLejano"
+		p.Parent = folder
+		local wall = Instance.new("Part")
+		wall.Anchored = true
+		wall.Transparency = 1
+		wall.Size = Vector3.new(2 * half, 400, 4)
+		wall.CFrame = CFrame.Angles(0, a, 0) * CFrame.new(0, 150, -(half - 30))
+		wall.Name = "Limite"
+		wall.Parent = folder
+	end
+	-- arroyo sobre la meseta y cascada hacia la poza
+	local pts = { { 224, -236 }, { 232, -200 }, { 240, -160 } }
+	for i = 1, #pts - 1 do
+		local a, b = pts[i], pts[i + 1]
+		local steps = 12
+		for s = 0, steps - 1 do
+			local t = (s + 0.5) / steps
+			local x, z = a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t
+			local y = Layout.tground(x, z)
+			local ang = math.atan2(b[1] - a[1], b[2] - a[2])
+			Terrain:FillBlock(Build.at(x, y + 0.15, z, ang), Vector3.new(2.8 * S, 0.6 * S, 4 * S), Enum.Material.Water)
+		end
+	end
+	local topY = Layout.tground(240, -162)
+	local fh = topY - 15.8
+	local fall = Build.box(folder, 6, fh, 0.4, Build.at(240, 15.3 + fh / 2, -153.5), "#bfe6f7", Enum.Material.Glass, {
+		Transparency = 0.35, CanCollide = false, Name = "Cascada",
+	})
+	local pe = Instance.new("ParticleEmitter")
+	pe.Rate = 40
+	pe.Lifetime = NumberRange.new(1.5, 2.5)
+	pe.Speed = NumberRange.new(2, 5)
+	pe.SpreadAngle = Vector2.new(40, 40)
+	pe.Size = NumberSequence.new(4, 10)
+	pe.Transparency = NumberSequence.new(0.6, 1)
+	pe.Color = ColorSequence.new(Color3.new(1, 1, 1))
+	pe.EmissionDirection = Enum.NormalId.Front
+	pe.Parent = fall
+end
+
+function WorldGen.build(progress)
+	WorldGen.setLooks()
+	progress("Calculando alturas…")
+	Layout.buildGrid(16)
+	buildNodeMaterials(progress)
+	if workspace:GetAttribute("LF_TerrainBuilt") then
+		progress("Terreno ya guardado en el lugar")
+	else
+		Terrain:Clear()
+		WorldGen.buildTerrain(progress)
+		workspace:SetAttribute("LF_TerrainBuilt", true)
+	end
+end
+
+return WorldGen
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="SoundService" referent="17">
+    <Properties>
+      <string name="Name">SoundService</string>
+    </Properties>
+  </Item>
+  <Item class="StarterPlayer" referent="18">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+      <float name="CameraMaxZoomDistance">60</float>
+      <float name="CharacterJumpPower">45</float>
+      <float name="CharacterMaxSlopeAngle">70</float>
+      <float name="CharacterWalkSpeed">12</float>
+    </Properties>
+    <Item class="StarterCharacterScripts" referent="19">
+      <Properties>
+        <string name="Name">StarterCharacterScripts</string>
+      </Properties>
+      <Item class="Script" referent="20">
+        <Properties>
+          <string name="Name">Health</string>
+          <token name="RunContext">0</token>
+          <string name="Source"><![CDATA[-- Vacío a propósito: reemplaza el script "Health" de Roblox para que la vida NO se regenere sola.
+-- En Last Frontier la vida sube o baja según el hambre, la sed y el frío (ver ServerScriptService.LF.Game).
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="StarterPlayerScripts" referent="21">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="Folder" referent="22">
+        <Properties>
+          <string name="Name">LF</string>
+        </Properties>
+        <Item class="LocalScript" referent="23">
+          <Properties>
+            <string name="Name">Main</string>
+            <string name="Source"><![CDATA[--!nonstrict
+-- LAST FRONTIER · Tierra Verde: interfaz del jugador.
+-- Barras de vida, hambre, sed y energía; objetivo; reloj y brújula; mochila con fabricación;
+-- mapa; correr; beber del lago y los ríos; lluvia; avisos y sonidos.
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local CAS = game:GetService("ContextActionService")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local LF = RS:WaitForChild("LF")
+local Config = require(LF:WaitForChild("Config"))
+local Layout = require(LF:WaitForChild("Layout"))
+local Items = require(LF:WaitForChild("Items"))
+local UI = require(script.Parent:WaitForChild("UI"))
+local S = Config.S
+local ITEMS = Items.ITEMS
+
+local gui = UI.new("ScreenGui", { Name = "LastFrontier", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = player:WaitForChild("PlayerGui") })
+
+-- pantalla de carga ---------------------------------------------------------------
+local loading = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(18, 32, 28), Parent = gui })
+UI.label("LAST FRONTIER", { Parent = loading, Size = UDim2.new(1, 0, 0, 60), Position = UDim2.fromScale(0, 0.36), TextSize = 46, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = UI.ACCENT })
+UI.label("Tierra Verde", { Parent = loading, Size = UDim2.new(1, 0, 0, 30), Position = UDim2.new(0, 0, 0.36, 62), TextSize = 22, TextXAlignment = Enum.TextXAlignment.Center })
+local loadText = UI.label("Conectando…", { Parent = loading, Size = UDim2.new(1, 0, 0, 30), Position = UDim2.new(0, 0, 0.36, 120), TextSize = 18, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = UI.MUTED })
+local function updLoad()
+	local s = workspace:GetAttribute("LF_Status") or "Conectando…"
+	loadText.Text = s == "listo" and "¡Listo!" or s
+	if s == "listo" then
+		task.delay(0.6, function()
+			loading.Visible = false
+		end)
+	end
+end
+workspace:GetAttributeChangedSignal("LF_Status"):Connect(updLoad)
+updLoad()
+
+local remotes = RS:WaitForChild("LFRemotes")
+local R = {}
+for _, n in ipairs({ "State", "Toast", "Sfx", "Craft", "Use", "Drink", "Sprint" }) do
+	R[n] = remotes:WaitForChild(n)
+end
+
+-- sonidos (sonidos incluidos en Roblox) ------------------------------------------------
+local SFX = {}
+local function snd(name, id, vol)
+	SFX[name] = UI.new("Sound", { SoundId = id, Volume = vol or 0.5, Parent = SoundService })
+end
+snd("tree", "rbxasset://sounds/swordslash.wav", 0.4)
+snd("rock", "rbxasset://sounds/hit.wav", 0.5)
+snd("maguey", "rbxasset://sounds/swordslash.wav", 0.3)
+snd("bush", "rbxasset://sounds/button.wav", 0.5)
+snd("field", "rbxasset://sounds/button.wav", 0.5)
+snd("drink", "rbxasset://sounds/impact_water.mp3", 0.5)
+snd("eat", "rbxasset://sounds/button.wav", 0.5)
+snd("craft", "rbxasset://sounds/electronicpingshort.wav", 0.4)
+snd("disc", "rbxasset://sounds/electronicpingshort.wav", 0.6)
+R.Sfx.OnClientEvent:Connect(function(k)
+	if SFX[k] then
+		SFX[k]:Play()
+	end
+end)
+
+-- avisos ------------------------------------------------------------------------
+local toasts = UI.new("Frame", { Size = UDim2.new(0, 460, 0, 200), Position = UDim2.new(0.5, -230, 0, 96), BackgroundTransparency = 1, Parent = gui })
+UI.new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Parent = toasts })
+local toastN = 0
+local function toast(msg, kind)
+	toastN += 1
+	local col = (kind == "good" and Color3.fromRGB(46, 96, 58)) or (kind == "warn" and Color3.fromRGB(122, 52, 40)) or (kind == "disc" and Color3.fromRGB(120, 92, 24)) or UI.DARK
+	local t = UI.panel({ Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = col, LayoutOrder = toastN, Parent = toasts })
+	UI.pad(8).Parent = t
+	UI.label(msg, { Parent = t, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Center })
+	local kids = {}
+	for _, c in ipairs(toasts:GetChildren()) do
+		if c:IsA("Frame") then
+			table.insert(kids, c)
+		end
+	end
+	if #kids > 4 then
+		kids[1]:Destroy()
+	end
+	task.delay(3.4, function()
+		t:Destroy()
+	end)
+end
+R.Toast.OnClientEvent:Connect(toast)
+
+-- barras de estado -------------------------------------------------------------------
+local stats = UI.panel({ Size = UDim2.new(0, 230, 0, 128), Position = UDim2.new(0, 12, 0, 56), Parent = gui })
+UI.pad(10).Parent = stats
+UI.new("UIListLayout", { Padding = UDim.new(0, 6), Parent = stats })
+local BARS = {}
+for _, b in ipairs({ { "hp", "Salud", Color3.fromRGB(226, 78, 66) }, { "food", "Hambre", Color3.fromRGB(240, 168, 50) }, { "water", "Sed", Color3.fromRGB(72, 170, 230) }, { "en", "Energía", Color3.fromRGB(240, 214, 72) } }) do
+	local row = UI.new("Frame", { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Parent = stats })
+	UI.label(b[2], { Parent = row, Size = UDim2.new(0, 64, 1, 0), TextSize = 14, TextColor3 = UI.MUTED })
+	local bg = UI.new("Frame", { Size = UDim2.new(1, -110, 0, 10), Position = UDim2.new(0, 66, 0.5, -5), BackgroundColor3 = Color3.fromRGB(70, 78, 82), BorderSizePixel = 0, Parent = row }, { UI.corner(5) })
+	local fill = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = b[3], BorderSizePixel = 0, Parent = bg }, { UI.corner(5) })
+	local num = UI.label("100", { Parent = row, Size = UDim2.new(0, 38, 1, 0), Position = UDim2.new(1, -38, 0, 0), TextSize = 15, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Right })
+	BARS[b[1]] = { fill = fill, num = num }
+end
+local quest = UI.panel({ Size = UDim2.new(0, 230, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Position = UDim2.new(0, 12, 0, 192), Parent = gui })
+UI.pad(10).Parent = quest
+UI.new("UIListLayout", { Padding = UDim.new(0, 2), Parent = quest })
+UI.label("Objetivo", { Parent = quest, Size = UDim2.new(1, 0, 0, 18), TextSize = 14, Font = UI.BOLD, TextColor3 = UI.ACCENT })
+local questText = UI.label("", { Parent = quest, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 16, Font = UI.BOLD })
+local coldTag = UI.label("Tienes frío: busca una fogata, una antorcha o un refugio", { Parent = quest, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 14, TextColor3 = Color3.fromRGB(140, 200, 255), Visible = false })
+
+-- reloj y brújula ---------------------------------------------------------------------
+local clock = UI.panel({ Size = UDim2.new(0, 170, 0, 30), Position = UDim2.new(0.5, -85, 0, 12), Parent = gui })
+local clockText = UI.label("Día 1 · 07:00", { Parent = clock, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Font = UI.BOLD })
+local compass = UI.panel({ Size = UDim2.new(0, 260, 0, 24), Position = UDim2.new(0.5, -130, 0, 48), ClipsDescendants = true, BackgroundTransparency = 0.4, Parent = gui })
+local DIRS = { "N", "NE", "E", "SE", "S", "SO", "O", "NO" }
+local dirLabels = {}
+for i, d in ipairs(DIRS) do
+	dirLabels[i] = UI.label(d, { Parent = compass, Size = UDim2.new(0, 30, 1, 0), TextXAlignment = Enum.TextXAlignment.Center, Font = UI.BOLD, TextSize = 14, TextColor3 = d == "N" and UI.ACCENT or UI.TEXT })
+end
+UI.new("Frame", { Parent = compass, Size = UDim2.new(0, 2, 0, 6), Position = UDim2.new(0.5, -1, 0, 0), BackgroundColor3 = UI.ACCENT, BorderSizePixel = 0 })
+
+-- botones -------------------------------------------------------------------------
+local openPanel -- se define más abajo
+local topBtns = UI.new("Frame", { Size = UDim2.new(0, 260, 0, 40), Position = UDim2.new(1, -272, 0, 56), BackgroundTransparency = 1, Parent = gui })
+UI.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 8), Parent = topBtns })
+UI.button("Mapa  [M]", { Size = UDim2.new(0, 110, 1, 0), Parent = topBtns }, function()
+	openPanel("map")
+end)
+UI.button("Mochila  [I]", { Size = UDim2.new(0, 130, 1, 0), Parent = topBtns }, function()
+	openPanel("pack")
+end)
+
+-- efectos de pantalla -------------------------------------------------------------------
+local hurt = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(200, 30, 20), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0, Parent = gui })
+local cold = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(70, 130, 220), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0, Parent = gui })
+
+-- estado recibido del servidor -------------------------------------------------------------
+local STATE = nil
+local lastHp = 100
+local renderPack -- se define más abajo
+R.State.OnClientEvent:Connect(function(st)
+	STATE = st
+	for k, b in pairs(BARS) do
+		local v = math.clamp(st[k] or 0, 0, 100)
+		b.fill.Size = UDim2.fromScale(v / 100, 1)
+		b.num.Text = tostring(math.floor(v + 0.5))
+	end
+	if st.hp < lastHp - 3 then
+		hurt.BackgroundTransparency = 0.6
+		TweenService:Create(hurt, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
+	end
+	lastHp = st.hp
+	local q = Items.currentQuest(st)
+	if q then
+		questText.Text = q.t .. (q.pr and (" (" .. q.pr(st) .. ")") or "")
+	else
+		questText.Text = "¡Completaste todos los objetivos! Sigue explorando Tierra Verde."
+	end
+	coldTag.Visible = st.cold == true
+	cold.BackgroundTransparency = st.cold and 0.86 or 1
+	if renderPack then
+		renderPack()
+	end
+end)
+
+-- correr --------------------------------------------------------------------------
+local running = false
+local function setRun(on)
+	if running ~= on then
+		running = on
+		R.Sprint:FireServer(on)
+	end
+end
+CAS:BindAction("LFCorrer", function(_, state)
+	if state == Enum.UserInputState.Begin then
+		setRun(true)
+	elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+		setRun(false)
+	end
+	return Enum.ContextActionResult.Pass
+end, true, Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift, Enum.KeyCode.ButtonL3)
+CAS:SetTitle("LFCorrer", "Correr")
+CAS:SetPosition("LFCorrer", UDim2.new(1, -170, 1, -150))
+
+-- mochila ---------------------------------------------------------------------------
+local pack = UI.panel({ Size = UDim2.new(0.9, 0, 0.78, 0), Position = UDim2.fromScale(0.05, 0.12), Visible = false, BackgroundTransparency = 0.05, Parent = gui })
+UI.new("UISizeConstraint", { MaxSize = Vector2.new(900, 560), Parent = pack })
+UI.pad(14).Parent = pack
+UI.label("Mochila", { Parent = pack, Size = UDim2.new(0.5, 0, 0, 30), TextSize = 24, Font = UI.BOLD, TextColor3 = UI.ACCENT })
+UI.button("Cerrar", { Size = UDim2.new(0, 90, 0, 32), Position = UDim2.new(1, -90, 0, 0), Parent = pack }, function()
+	openPanel(nil)
+end)
+local invList = UI.new("ScrollingFrame", { Size = UDim2.new(0.5, -8, 1, -44), Position = UDim2.new(0, 0, 0, 44), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = pack })
+UI.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = invList })
+local craftList = UI.new("ScrollingFrame", { Size = UDim2.new(0.5, -8, 1, -44), Position = UDim2.new(0.5, 8, 0, 44), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = pack })
+UI.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = craftList })
+
+local function icon(id, parent)
+	local f = UI.new("Frame", { Size = UDim2.new(0, 40, 0, 40), BackgroundColor3 = Items.COLOR[id] or UI.MUTED, BorderSizePixel = 0, Parent = parent }, { UI.corner(8) })
+	UI.label(string.upper(string.sub(ITEMS[id].n, 1, 2)), { Parent = f, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Font = UI.BOLD, TextSize = 15, TextColor3 = Color3.fromRGB(30, 30, 30) })
+	return f
+end
+local function useLabel(id)
+	local it = ITEMS[id]
+	if it.eat then
+		return "Comer"
+	elseif it.drink then
+		return "Beber"
+	elseif id == "antorcha" then
+		return "Encender"
+	elseif id == "fogata" or id == "refugio" then
+		return "Colocar"
+	end
+	return nil
+end
+local lastPackKey = ""
+renderPack = function()
+	if not pack.Visible or not STATE then
+		return
+	end
+	local key = game:GetService("HttpService"):JSONEncode(STATE.inv)
+	if key == lastPackKey then
+		return
+	end
+	lastPackKey = key
+	for _, c in ipairs(invList:GetChildren()) do
+		if c:IsA("Frame") or c:IsA("TextLabel") then
+			c:Destroy()
+		end
+	end
+	for _, c in ipairs(craftList:GetChildren()) do
+		if c:IsA("Frame") or c:IsA("TextLabel") then
+			c:Destroy()
+		end
+	end
+	local any = false
+	for i, id in ipairs(Items.ORDER) do
+		local n = STATE.inv[id]
+		if n and n > 0 then
+			any = true
+			local row = UI.panel({ Size = UDim2.new(1, -8, 0, 58), BackgroundColor3 = Color3.fromRGB(44, 54, 58), LayoutOrder = i, Parent = invList })
+			UI.pad(8).Parent = row
+			icon(id, row)
+			UI.label(ITEMS[id].n .. " ×" .. n, { Parent = row, Size = UDim2.new(1, -150, 0, 20), Position = UDim2.new(0, 50, 0, 0), Font = UI.BOLD })
+			UI.label(ITEMS[id].d or "Material", { Parent = row, Size = UDim2.new(1, -150, 0, 18), Position = UDim2.new(0, 50, 0, 21), TextSize = 13, TextColor3 = UI.MUTED })
+			local ul = useLabel(id)
+			if ul then
+				UI.button(ul, { Size = UDim2.new(0, 90, 0, 34), Position = UDim2.new(1, -90, 0.5, -17), BackgroundColor3 = Color3.fromRGB(64, 112, 72), Parent = row }, function()
+					R.Use:FireServer(id)
+					if id == "fogata" or id == "refugio" then
+						openPanel(nil)
+					end
+				end)
+			end
+		end
+	end
+	if not any then
+		UI.label("Tu mochila está vacía. Acércate a un árbol, una roca o un maguey y mantén E (o toca el aviso).", { Parent = invList, Size = UDim2.new(1, -8, 0, 60), TextColor3 = UI.MUTED })
+	end
+	for i, r in ipairs(Items.RECIPES) do
+		local it = ITEMS[r.id]
+		local row = UI.panel({ Size = UDim2.new(1, -8, 0, 74), BackgroundColor3 = Color3.fromRGB(44, 54, 58), LayoutOrder = i, Parent = craftList })
+		UI.pad(8).Parent = row
+		icon(r.id, row)
+		UI.label(it.n, { Parent = row, Size = UDim2.new(1, -170, 0, 20), Position = UDim2.new(0, 50, 0, 0), Font = UI.BOLD })
+		UI.label(it.d, { Parent = row, Size = UDim2.new(1, -170, 0, 18), Position = UDim2.new(0, 50, 0, 20), TextSize = 13, TextColor3 = UI.MUTED })
+		local parts = {}
+		for _, k in ipairs(Items.REQ_ORDER) do
+			local v = r.req[k]
+			if v then
+				table.insert(parts, ITEMS[k].n .. " " .. (STATE.inv[k] or 0) .. "/" .. v)
+			end
+		end
+		UI.label(table.concat(parts, " · "), { Parent = row, Size = UDim2.new(1, -170, 0, 18), Position = UDim2.new(0, 50, 0, 40), TextSize = 13, TextColor3 = UI.ACCENT })
+		local own = r.one and (STATE.inv[r.id] or 0) > 0
+		local can = Items.canCraft(STATE, r)
+		local b = UI.button(own and "Ya lo tienes" or "Fabricar", { Size = UDim2.new(0, 110, 0, 34), Position = UDim2.new(1, -110, 0.5, -17), BackgroundColor3 = can and Color3.fromRGB(150, 110, 30) or Color3.fromRGB(70, 74, 76), Parent = row }, function()
+			if can then
+				R.Craft:FireServer(r.id)
+			end
+		end)
+		b.AutoButtonColor = can
+	end
+end
+
+-- mapa -------------------------------------------------------------------------
+local map = UI.panel({ Size = UDim2.new(0, 560, 0, 600), Position = UDim2.new(0.5, -280, 0.5, -300), Visible = false, BackgroundTransparency = 0.05, Parent = gui })
+UI.new("UIAspectRatioConstraint", { AspectRatio = 560 / 600, Parent = map })
+UI.new("UISizeConstraint", { MaxSize = Vector2.new(560, 600), Parent = map })
+UI.pad(12).Parent = map
+UI.label("Mapa de Tierra Verde", { Parent = map, Size = UDim2.new(1, -100, 0, 30), TextSize = 22, Font = UI.BOLD, TextColor3 = UI.ACCENT })
+UI.button("Cerrar", { Size = UDim2.new(0, 90, 0, 32), Position = UDim2.new(1, -90, 0, 0), Parent = map }, function()
+	openPanel(nil)
+end)
+local mapArea = UI.new("Frame", { Size = UDim2.new(1, 0, 1, -40), Position = UDim2.new(0, 0, 0, 40), BackgroundColor3 = Color3.fromRGB(23, 80, 110), BorderSizePixel = 0, ClipsDescendants = true, Parent = map }, { UI.corner(8) })
+UI.new("UIAspectRatioConstraint", { AspectRatio = 1, Parent = mapArea })
+local mapBuilt, mapBuilding = false, false
+local MAPN = 64
+local POI_UI = {}
+local arrow
+local function toMap(x, z)
+	return UDim2.fromScale((x + 512) / 1024, (z + 512) / 1024)
+end
+local function buildMap()
+	if mapBuilt or mapBuilding then
+		return
+	end
+	mapBuilding = true
+	local waitLbl = UI.label("Dibujando el mapa…", { Parent = mapArea, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
+	local cell = 1024 / MAPN
+	for j = 0, MAPN - 1 do
+		for i = 0, MAPN - 1 do
+			local x, z = -512 + (i + 0.5) * cell, -512 + (j + 0.5) * cell
+			local h = Layout.H(x, z)
+			local col
+			local lvl = Layout.waterInfo(x, z)
+			if lvl then
+				col = lvl > 0.5 and Color3.fromRGB(60, 140, 170) or Color3.fromRGB(23, 80, 110)
+			else
+				local sl = Layout.hyp(Layout.H(x + 2, z) - Layout.H(x - 2, z), Layout.H(x, z + 2) - Layout.H(x, z - 2)) / 4
+				local c = Layout.surface(x, z, h, sl)
+				local light = 0.9 + math.clamp((Layout.H(x - 3, z - 3) - h) * 0.05, -0.2, 0.2)
+				col = Color3.new(math.min(1, c[1] * light), math.min(1, c[2] * light), math.min(1, c[3] * light))
+			end
+			UI.new("Frame", { Parent = mapArea, Size = UDim2.fromScale(1 / MAPN + 0.001, 1 / MAPN + 0.001), Position = UDim2.fromScale(i / MAPN, j / MAPN), BackgroundColor3 = col, BorderSizePixel = 0 })
+		end
+		if j % 4 == 0 then
+			task.wait()
+		end
+	end
+	waitLbl:Destroy()
+	for _, p in ipairs(Items.POIS) do
+		local dot = UI.new("Frame", { Parent = mapArea, Size = UDim2.new(0, 14, 0, 14), AnchorPoint = Vector2.new(0.5, 0.5), Position = toMap(p[4], p[5]), BackgroundColor3 = UI.MUTED, BorderSizePixel = 0, ZIndex = 3 }, { UI.corner(7), UI.stroke(Color3.new(1, 1, 1), 2) })
+		local lbl = UI.label("?", { Parent = dot, Size = UDim2.new(0, 150, 0, 18), Position = UDim2.new(0.5, -75, 1, 2), TextSize = 13, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.3, ZIndex = 3 })
+		POI_UI[p[1]] = { dot = dot, lbl = lbl, name = p[2] }
+	end
+	arrow = UI.label("▲", { Parent = mapArea, Size = UDim2.new(0, 24, 0, 24), AnchorPoint = Vector2.new(0.5, 0.5), TextSize = 22, Font = UI.BOLD, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = UI.ACCENT, TextStrokeTransparency = 0, ZIndex = 5 })
+	mapBuilt = true
+	mapBuilding = false
+end
+local function updateMap()
+	if not mapBuilt then
+		return
+	end
+	for id, u in pairs(POI_UI) do
+		local known = STATE and STATE.disc[id]
+		u.dot.BackgroundColor3 = known and UI.ACCENT or Color3.fromRGB(110, 118, 114)
+		u.lbl.Text = known and u.name or "?"
+	end
+	local ch = player.Character
+	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+	if hrp then
+		arrow.Position = toMap(hrp.Position.X / S, hrp.Position.Z / S)
+		local lv = workspace.CurrentCamera.CFrame.LookVector
+		arrow.Rotation = math.deg(math.atan2(lv.X, -lv.Z))
+	end
+end
+
+openPanel = function(which)
+	pack.Visible = which == "pack" and not pack.Visible
+	map.Visible = which == "map" and not map.Visible
+	if pack.Visible then
+		lastPackKey = ""
+		renderPack()
+	end
+	if map.Visible then
+		task.spawn(function()
+			buildMap()
+			updateMap()
+		end)
+	end
+end
+UIS.InputBegan:Connect(function(input, processed)
+	if processed then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.M then
+		openPanel("map")
+	elseif input.KeyCode == Enum.KeyCode.I or input.KeyCode == Enum.KeyCode.B then
+		openPanel("pack")
+	elseif input.KeyCode == Enum.KeyCode.Escape then
+		openPanel(nil)
+	end
+end)
+
+-- beber del lago y los ríos (aviso local que sigue al jugador) ---------------------------------
+local anchor = UI.new("Part", { Name = "LFAgua", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(1, 1, 1), Parent = workspace })
+local drinkPrompt = UI.new("ProximityPrompt", { ActionText = "Beber agua dulce", ObjectText = "Agua", KeyboardKeyCode = Enum.KeyCode.E, RequiresLineOfSight = false, MaxActivationDistance = 14, Enabled = false, Parent = anchor })
+drinkPrompt.Triggered:Connect(function()
+	R.Drink:FireServer()
+end)
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		local ch = player.Character
+		local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+		local found = false
+		if hrp then
+			local p = hrp.Position
+			local lv = hrp.CFrame.LookVector
+			local x, y, z = p.X / S, p.Y / S, p.Z / S
+			for _, d in ipairs({ 0, 0.8, 1.6, 2.5, 3.5, 4.5 }) do
+				local wx, wz = x + lv.X * d, z + lv.Z * d
+				local lvl, fresh = Layout.waterInfo(wx, wz)
+				if lvl and math.abs(y - 1.2 - lvl) < 3 then
+					anchor.Position = Vector3.new(wx * S, lvl * S + 1, wz * S)
+					drinkPrompt.ActionText = fresh and "Beber agua dulce" or "Probar el agua"
+					drinkPrompt.ObjectText = fresh and "Agua dulce" or "Mar (agua salada)"
+					found = true
+					break
+				end
+			end
+		end
+		drinkPrompt.Enabled = found
+	end
+end)
+
+-- lluvia ---------------------------------------------------------------------------
+local rainPart = UI.new("Part", { Name = "LFLluvia", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(120, 1, 120), Parent = workspace })
+local rainPE = UI.new("ParticleEmitter", {
+	Rate = 0, Lifetime = NumberRange.new(0.8, 1), Speed = NumberRange.new(90, 110), EmissionDirection = Enum.NormalId.Bottom,
+	Size = NumberSequence.new(0.12), Squash = NumberSequence.new(-3), Transparency = NumberSequence.new(0.35),
+	Color = ColorSequence.new(Color3.fromRGB(190, 205, 220)), LightInfluence = 1, Orientation = Enum.ParticleOrientation.FacingCameraWorldUp,
+	Shape = Enum.ParticleEmitterShape.Box, ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume, Parent = rainPart,
+})
+
+-- ayuda inicial -----------------------------------------------------------------------
+player.CharacterAdded:Connect(function()
+	task.wait(1.5)
+	if not player:GetAttribute("LFAyuda") then
+		player:SetAttribute("LFAyuda", true)
+		toast("Sobrevive en Tierra Verde. Mantén E (o toca el aviso) para recoger recursos.")
+		task.wait(3.6)
+		toast("I = mochila y fabricar · M = mapa · Shift = correr")
+	end
+end)
+
+-- cada cuadro: reloj, brújula, lluvia y mapa ---------------------------------------------------------
+RunService.RenderStepped:Connect(function()
+	local t = Lighting.ClockTime
+	local hh, mm = math.floor(t), math.floor((t % 1) * 60)
+	clockText.Text = string.format("Día %d · %02d:%02d", workspace:GetAttribute("Day") or 1, hh, mm)
+	local cam = workspace.CurrentCamera
+	local lv = cam.CFrame.LookVector
+	local head = math.deg(math.atan2(lv.X, -lv.Z))
+	for i, l in ipairs(dirLabels) do
+		local a = (i - 1) * 45 - head
+		a = (a + 180) % 360 - 180
+		l.Visible = math.abs(a) < 80
+		l.Position = UDim2.new(0.5, a / 80 * 130 - 15, 0, 0)
+	end
+	local rain = workspace:GetAttribute("Rain") or 0
+	rainPE.Rate = rain * 700
+	rainPart.CFrame = CFrame.new(cam.CFrame.Position + Vector3.new(0, 40, 0))
+	if map.Visible then
+		updateMap()
+	end
+end)
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="24">
+          <Properties>
+            <string name="Name">UI</string>
+            <string name="Source"><![CDATA[--!nonstrict
+-- Pequeñas ayudas para crear interfaz por código.
+local UI = {}
+
+function UI.new(class, props, children)
+	local o = Instance.new(class)
+	for k, v in pairs(props or {}) do
+		if k ~= "Parent" then
+			o[k] = v
+		end
+	end
+	for _, c in ipairs(children or {}) do
+		c.Parent = o
+	end
+	if props and props.Parent then
+		o.Parent = props.Parent
+	end
+	return o
+end
+
+function UI.corner(r)
+	return UI.new("UICorner", { CornerRadius = UDim.new(0, r or 10) })
+end
+function UI.pad(p)
+	return UI.new("UIPadding", {
+		PaddingLeft = UDim.new(0, p), PaddingRight = UDim.new(0, p), PaddingTop = UDim.new(0, p), PaddingBottom = UDim.new(0, p),
+	})
+end
+function UI.stroke(c, t)
+	return UI.new("UIStroke", { Color = c or Color3.new(1, 1, 1), Thickness = t or 1, Transparency = 0.7, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+end
+
+UI.DARK = Color3.fromRGB(28, 36, 40)
+UI.TEXT = Color3.fromRGB(240, 242, 238)
+UI.MUTED = Color3.fromRGB(168, 178, 172)
+UI.ACCENT = Color3.fromRGB(255, 205, 74)
+UI.FONT = Enum.Font.GothamMedium
+UI.BOLD = Enum.Font.GothamBold
+
+function UI.panel(props, children)
+	local p = UI.new("Frame", props, children)
+	p.BackgroundColor3 = props.BackgroundColor3 or UI.DARK
+	p.BackgroundTransparency = props.BackgroundTransparency or 0.18
+	p.BorderSizePixel = 0
+	UI.corner(12).Parent = p
+	return p
+end
+
+function UI.label(text, props)
+	local l = UI.new("TextLabel", props)
+	l.Text = text
+	l.BackgroundTransparency = 1
+	l.TextColor3 = props and props.TextColor3 or UI.TEXT
+	l.Font = props and props.Font or UI.FONT
+	l.TextSize = props and props.TextSize or 16
+	l.TextXAlignment = props and props.TextXAlignment or Enum.TextXAlignment.Left
+	l.TextWrapped = true
+	return l
+end
+
+function UI.button(text, props, onClick)
+	local b = UI.new("TextButton", props)
+	b.Text = text
+	b.AutoButtonColor = true
+	b.BackgroundColor3 = props and props.BackgroundColor3 or Color3.fromRGB(52, 64, 70)
+	b.TextColor3 = props and props.TextColor3 or UI.TEXT
+	b.Font = UI.BOLD
+	b.TextSize = props and props.TextSize or 16
+	b.BorderSizePixel = 0
+	UI.corner(10).Parent = b
+	if onClick then
+		b.Activated:Connect(onClick)
+	end
+	return b
+end
+
+return UI
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="Workspace" referent="25">
+    <Properties>
+      <string name="Name">Workspace</string>
+      <float name="Gravity">196.2</float>
+      <bool name="NeedsPivotMigration">false</bool>
+      <bool name="StreamingEnabled">false</bool>
+    </Properties>
+  </Item>
+</roblox>
