@@ -86,7 +86,7 @@ body.touch #touch{display:block}
 .cols h3{margin:0 0 8px;font-size:20px;color:var(--sun)}
 .items{display:grid;gap:8px}
 .it,.rc{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.06)}
-.it svg,.rc svg{width:40px;height:40px}
+.it svg,.rc svg,.it img,.rc img{width:40px;height:40px;object-fit:contain;flex:none}
 .it b,.rc b{font-size:18px}
 .it em,.rc em{display:block;font-style:normal;color:var(--mut);font-size:14px;font-weight:500}
 .req{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14px}
@@ -394,9 +394,72 @@ function waterMat(deep,op,amp){return new T.ShaderMaterial({uniforms:Object.assi
 const TIMEU={value:0};
 function swayMat(k,y0,o){const m=new T.MeshLambertMaterial(Object.assign({vertexColors:true},o||{}));m.onBeforeCompile=sh=>{sh.uniforms.time=TIMEU;sh.uniforms.swK={value:k};sh.uniforms.swY={value:y0};sh.vertexShader='uniform float time;uniform float swK;uniform float swY;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec2 ip=vec2(instanceMatrix[3][0],instanceMatrix[3][2]);\n#else\nvec2 ip=vec2(0.);\n#endif\nfloat sw=sin(time*1.5+ip.x*.31+ip.y*.23)*.6+sin(time*2.6+ip.x*.83-ip.y*.4)*.25;float hh=max(position.y-swY,0.);transformed.x+=sw*swK*hh;transformed.z+=sw*.45*swK*hh;');};return m;}
 /* fine ground grain */
-const GRAIN=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),im=x.createImageData(256,256);for(let i=0;i<256*256;i++){const px=i%256,py=i>>8;const v=226+perlin(px*.09,py*.09)*22+perlin(px*.31+9,py*.31)*12+(Math.random()-.5)*34;im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=clamp(v,150,255);im.data[i*4+3]=255;}x.putImageData(im,0,0);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;return t;})();
+
+/* ---------- textures (tex/*) ---------- */
+const TX={};
+const TXAVG={pasto:[.378,.367,.107],tierra:[.473,.33,.2],roca:[.272,.256,.26],musgo:[.355,.325,.299],empedrado:[.341,.301,.27],lava:[.296,.175,.158],corteza:[.412,.303,.205],hojas:[.212,.345,.02],hojas2:[.263,.384,.069],metal:[.545,.495,.463],hierba:[.333,.407,.057]};
+const TXFILE={pasto:'pasto.jpg',tierra:'tierra.jpg',roca:'roca.jpg',musgo:'piedra_musgo.jpg',empedrado:'empedrado.jpg',lava:'lava.jpg',corteza:'corteza.jpg',hojas:'hojas.jpg',hojas2:'hojas2.jpg',metal:'metal.jpg',hierba:'hierba.png',cara:'cara.jpg',camisa:'camisa.jpg',pantalon:'pantalon.jpg'};
+let TXFAIL=0;
+function loadTextures(){const L=new T.TextureLoader(),an=Math.min(8,R3.capabilities.getMaxAnisotropy());
+ return Promise.all(Object.entries(TXFILE).map(([k,f])=>new Promise(res=>{
+  const done=t=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=an;TX[k]=t;res();};
+  L.load('tex/'+f,done,undefined,()=>{TXFAIL++;const a=TXAVG[k]||[1,1,1],d=new Uint8Array([a[0]*255,a[1]*255,a[2]*255,255]),t=new T.DataTexture(d,1,1);t.needsUpdate=true;done(t);});})));}
+const tv=a=>new T.Vector3(a[0],a[1],a[2]);
+const DET_FN=`varying vec3 vWp;varying vec3 vWn;uniform float dC;
+vec3 tri(sampler2D t,vec3 p,vec3 w){return texture2D(t,p.zy).rgb*w.x+texture2D(t,p.xz).rgb*w.y+texture2D(t,p.xy).rgb*w.z;}
+vec3 det(vec3 t,vec3 a){float l=dot(t,vec3(.3,.59,.11))/dot(a,vec3(.3,.59,.11));return clamp(mix(vec3(l),t/a,dC),0.,3.);}
+float dfade(){return 1.-smoothstep(45.,240.,length(cameraPosition-vWp))*.75;}
+`;
+const DET_WP=`
+vec4 dwp=vec4(transformed,1.);vec3 dwn=objectNormal;
+#ifdef USE_INSTANCING
+dwp=instanceMatrix*dwp;dwn=mat3(instanceMatrix)*dwn;
+#endif
+dwp=modelMatrix*dwp;vWp=dwp.xyz;vWn=normalize(mat3(modelMatrix)*dwn);`;
+const SWAY_V=`
+#ifdef USE_INSTANCING
+vec2 ip=vec2(instanceMatrix[3][0],instanceMatrix[3][2]);
+#else
+vec2 ip=vec2(0.);
+#endif
+float sw=sin(time*1.5+ip.x*.31+ip.y*.23)*.6+sin(time*2.6+ip.x*.83-ip.y*.4)*.25;float hh=max(position.y-swY,0.);transformed.x+=sw*swK*hh;transformed.z+=sw*.45*swK*hh;`;
+let DETN=0;
+/* world-space (triplanar) detail texture: keeps the material's colour, adds the photo's relief */
+function detMat(params,o){const m=new T.MeshLambertMaterial(params),key='det'+(DETN++);
+ m.customProgramCacheKey=()=>key;
+ m.onBeforeCompile=sh=>{
+  Object.assign(sh.uniforms,{dA:{value:TX[o.a]},aA:{value:tv(TXAVG[o.a])},sA:{value:o.s||2},dK:{value:o.k===undefined?.8:o.k},dC:{value:o.c===undefined?.35:o.c}});
+  if(o.b)Object.assign(sh.uniforms,{dB:{value:TX[o.b]},aB:{value:tv(TXAVG[o.b])},sB:{value:o.sb||2}});
+  if(o.sway)Object.assign(sh.uniforms,{time:TIMEU,swK:{value:o.sway[0]},swY:{value:o.sway[1]}});
+  sh.vertexShader='varying vec3 vWp;varying vec3 vWn;\n'+(o.b?'attribute float tsel;varying float vSel;\n':'')+(o.sway?'uniform float time;uniform float swK;uniform float swY;\n':'')+
+   sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+(o.sway?SWAY_V:'')+DET_WP+(o.b?'vSel=tsel;':''));
+  sh.fragmentShader='uniform sampler2D dA;uniform vec3 aA;uniform float sA,dK;\n'+(o.b?'uniform sampler2D dB;uniform vec3 aB;uniform float sB;varying float vSel;\n':'')+DET_FN+
+   sh.fragmentShader.replace('#include <map_fragment>',`{vec3 w=pow(abs(normalize(vWn)),vec3(4.));w/=w.x+w.y+w.z+1e-5;vec3 d=det(tri(dA,vWp/sA,w),aA);`+
+   (o.b?'d=mix(d,det(tri(dB,vWp/sB,w),aB),clamp(vSel,0.,1.));':'')+'diffuseColor.rgb*=mix(vec3(1.),d,dK*dfade());}');};
+ return m;}
+/* terrain: grass / soil / rock / lava blended by a per-vertex splat */
+function terrainMat(){const m=new T.MeshLambertMaterial({vertexColors:true});m.customProgramCacheKey=()=>'terrain';
+ m.onBeforeCompile=sh=>{
+  Object.assign(sh.uniforms,{tG:{value:TX.pasto},tD:{value:TX.tierra},tR:{value:TX.roca},tL:{value:TX.lava},aG:{value:tv(TXAVG.pasto)},aD:{value:tv(TXAVG.tierra)},aR:{value:tv(TXAVG.roca)},dC:{value:.4}});
+  sh.vertexShader='attribute vec4 splat;varying vec4 vSp;varying vec3 vWp;varying vec3 vWn;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSp=splat;'+DET_WP);
+  sh.fragmentShader='uniform sampler2D tG,tD,tR,tL;uniform vec3 aG,aD,aR;varying vec4 vSp;\n'+DET_FN+
+   sh.fragmentShader.replace('#include <map_fragment>',`vec2 tp=vWp.xz;vec3 tw=pow(abs(normalize(vWn)),vec3(4.));tw/=tw.x+tw.y+tw.z+1e-5;
+vec3 g=det(texture2D(tG,tp/4.5).rgb*.6+texture2D(tG,tp/17.+.37).rgb*.4,aG);
+vec3 dd=det(texture2D(tD,tp/5.).rgb*.6+texture2D(tD,tp/19.+.61).rgb*.4,aD);
+vec3 rr=det(tri(tR,vWp/7.,tw),aR);
+vec3 lv=texture2D(tL,tp/10.).rgb;
+float ws=vSp.x+vSp.y+vSp.z+1e-4;vec3 dt=(g*vSp.x+dd*vSp.y+rr*vSp.z)/ws;
+diffuseColor.rgb*=mix(vec3(1.),dt,.95*dfade());
+diffuseColor.rgb=mix(diffuseColor.rgb,lv*.55,vSp.w);`)
+   .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=max(lv-vec3(.3),0.)*vec3(2.6,1.5,.8)*vSp.w;');};
+ return m;}
+let TEXC=null;
+function texFor(c){if(!TEXC){const W=['corteza',.9,.55],P=['musgo',3,.95],Ro=['roca',2,.9],M=['metal',2.2,.55];
+ TEXC={[STONE]:Ro,'#6c6a64':Ro,'#8b867c':Ro,[WOOD]:W,'#5e4128':W,'#8b6a3e':W,'#5a4632':W,'#6d5a3a':W,'#9c8450':W,'#2e241c':W,[THATCH]:['corteza',1.4,.45],[TILE]:['empedrado',1.4,.6],[ADOBE]:['tierra',2.4,.45],'#b98e62':['tierra',2.4,.45],[WHITE]:['tierra',3,.28],
+  '#a39f8a':P,'#959180':P,'#b0ab95':P,'#8e8a78':P,'#9a8f74':P,'#e6e6e0':M,'#cfcfc8':M,'#d8d8d0':M,'#b8342a':M};}
+ return TEXC[c];}
 const MATS={};
-function mat(c,o){const k=c+(o?JSON.stringify(o):'');return MATS[k]||(MATS[k]=new T.MeshLambertMaterial(Object.assign({color:c},o||{})));}
+function mat(c,o){const k=c+(o?JSON.stringify(o):'');if(MATS[k])return MATS[k];const tf=typeof c==='string'&&texFor(c),p=Object.assign({color:c},o||{});return MATS[k]=tf?detMat(p,{a:tf[0],s:tf[1],k:tf[2]}):new T.MeshLambertMaterial(p);}
 const VC=new T.MeshLambertMaterial({vertexColors:true});
 const shadowed=[];
 function mesh(geo,m,p,x,y,z){const o=new T.Mesh(geo,m);o.position.set(x||0,y||0,z||0);(p||world).add(o);o.castShadow=true;o.receiveShadow=true;shadowed.push(o);return o;}
@@ -404,7 +467,8 @@ const bx=(p,w,h,d,c,x,y,z)=>mesh(new T.BoxGeometry(w,h,d),mat(c),p,x,y,z);
 function group(x,y,z,a){const g=new T.Group();g.position.set(x,y,z);g.rotation.y=-(a||0);world.add(g);return g;}
 function prism(w,h,d){const x=w/2,z=d/2,v=[-x,0,z,x,0,z,x,h,0,-x,0,z,x,h,0,-x,h,0,x,0,-z,-x,0,-z,-x,h,0,x,0,-z,-x,h,0,x,h,0,-x,0,-z,-x,0,z,-x,h,0,x,0,z,x,0,-z,x,h,0];const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.computeVertexNormals();return g;}
 function part(geo,col,tx,ty,tz,rx,ry,rz,sx,sy,sz){geo.scale(sx||1,sy||sx||1,sz||sx||1);if(rx)geo.rotateX(rx);if(rz)geo.rotateZ(rz);if(ry)geo.rotateY(ry);geo.translate(tx||0,ty||0,tz||0);return[geo,col];}
-function merge(parts){const pos=[],nor=[],col=[];for(const[g0,c]of parts){const g=g0.index?g0.toNonIndexed():g0;g.computeVertexNormals();const p=g.attributes.position.array,n=g.attributes.normal.array,cc=new T.Color(c);for(let i=0;i<p.length;i+=3){pos.push(p[i],p[i+1],p[i+2]);nor.push(n[i],n[i+1],n[i+2]);col.push(cc.r,cc.g,cc.b);}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));return g;}
+const leaf=p=>(p[2]=1,p);
+function merge(parts){const pos=[],nor=[],col=[],sel=[];for(const[g0,c,ts]of parts){const g=g0.index?g0.toNonIndexed():g0;g.computeVertexNormals();const p=g.attributes.position.array,n=g.attributes.normal.array,cc=Array.isArray(c)?{r:c[0],g:c[1],b:c[2]}:new T.Color(c);for(let i=0;i<p.length;i+=3){pos.push(p[i],p[i+1],p[i+2]);nor.push(n[i],n[i+1],n[i+2]);col.push(cc.r,cc.g,cc.b);sel.push(ts||0);}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setAttribute('tsel',new T.Float32BufferAttribute(sel,1));return g;}
 const _o=new T.Object3D(),_c=new T.Color();
 function inst(geo,n,m){const im=new T.InstancedMesh(geo,m||VC,Math.max(1,n));im.frustumCulled=false;im.castShadow=true;im.receiveShadow=true;world.add(im);shadowed.push(im);return im;}
 function setInst(im,i,x,y,z,s,ry,sy,rz){_o.position.set(x,y,z);_o.rotation.set(0,ry||0,rz||0);_o.scale.set(s,sy===undefined?s:sy,s);_o.updateMatrix();im.setMatrixAt(i,_o.matrix);}
@@ -427,13 +491,13 @@ async function build(step){
  step('Levantando la isla…');await tick();
  for(let j=0;j<G;j++)for(let i=0;i<G;i++)HT[j*G+i]=H(-HALF+i*CELL,-HALF+j*CELL);
  step('Pintando el terreno…');await tick();
- const pos=new Float32Array(G*G*3),uvs=new Float32Array(G*G*2),idx=[];
+ const pos=new Float32Array(G*G*3),uvs=new Float32Array(G*G*2),spl=new Float32Array(G*G*4),idx=[];
  for(let j=0;j<G;j++)for(let i=0;i<G;i++){const k=j*G+i,x=-HALF+i*CELL,z=-HALF+j*CELL,h=HT[k];pos[k*3]=x;pos[k*3+1]=h;pos[k*3+2]=z;
   const hl=HT[j*G+Math.max(0,i-1)],hr=HT[j*G+Math.min(G-1,i+1)],hu=HT[Math.max(0,j-1)*G+i],hd=HT[Math.min(G-1,j+1)*G+i];
-  const c=tcol(x,z,h,hyp(hr-hl,hd-hu)/(2*CELL)),v=.95+perlin(x*.3,z*.3)*.08;GF[k]=TCG?1:0;uvs[k*2]=x/7;uvs[k*2+1]=z/7;COLS[k*3]=c[0]*v;COLS[k*3+1]=c[1]*v;COLS[k*3+2]=c[2]*v;
+  const c=tcol(x,z,h,hyp(hr-hl,hd-hu)/(2*CELL)),v=.95+perlin(x*.3,z*.3)*.08;GF[k]=TCG?1:0;{const sl=hyp(hr-hl,hd-hu)/(2*CELL),dv=hyp(x-VOLC[0],z-VOLC[1]),L=sstep(11,6.5,dv),r=(1-L)*Math.max(sstep(.5,.85,sl),sstep(95,125,h)*.85),g=(1-L)*(1-r)*(TCG?1:0);spl[k*4]=g;spl[k*4+1]=Math.max(0,1-L-r-g);spl[k*4+2]=r;spl[k*4+3]=L;}uvs[k*2]=x/7;uvs[k*2+1]=z/7;COLS[k*3]=c[0]*v;COLS[k*3+1]=c[1]*v;COLS[k*3+2]=c[2]*v;
   if(i<G-1&&j<G-1)idx.push(k,k+G,k+1,k+1,k+G,k+G+1);}
- const tg=new T.BufferGeometry();tg.setAttribute('position',new T.BufferAttribute(pos,3));tg.setAttribute('color',new T.BufferAttribute(COLS,3));tg.setAttribute('uv',new T.BufferAttribute(uvs,2));tg.setIndex(idx);tg.computeVertexNormals();
- GRAIN.anisotropy=R3.capabilities.getMaxAnisotropy();const terrain=new T.Mesh(tg,new T.MeshLambertMaterial({vertexColors:true,map:GRAIN}));terrain.receiveShadow=true;world.add(terrain);TERRAIN=terrain;
+ const tg=new T.BufferGeometry();tg.setAttribute('position',new T.BufferAttribute(pos,3));tg.setAttribute('color',new T.BufferAttribute(COLS,3));tg.setAttribute('uv',new T.BufferAttribute(uvs,2));tg.setAttribute('splat',new T.BufferAttribute(spl,4));tg.setIndex(idx);tg.computeVertexNormals();
+ const terrain=new T.Mesh(tg,terrainMat());terrain.receiveShadow=true;world.add(terrain);TERRAIN=terrain;
  /* water */
  const sea=new T.Mesh(new T.PlaneGeometry(5000,5000,1,1).rotateX(-Math.PI/2),waterMat(0x17506e,.86,1.1));world.add(sea);
  const fm=waterMat(0x1f5f6a,.82,.55);
@@ -526,7 +590,7 @@ function buildStructures(){
 }
 
 /* ---------- nature ---------- */
-const TREE_TYPES={},TREES=[];const TREEMAT=swayMat(.022,2.4),BUSHMAT=swayMat(.05,.25);
+const TREE_TYPES={},TREES=[];let TREEMAT,BUSHMAT;
 function blockedForProps(x,z,m){
  for(const f of FLATS){if(hyp(x-f.c[0],z-f.c[1])<f.r*.85+m)return true;}
  if(onTrail(x,z,m))return true;if(inField(x,z,m)>=0)return true;
@@ -534,12 +598,13 @@ function blockedForProps(x,z,m){
  return blockTop(x,z)>-1e8;
 }
 function buildNature(){
+ TREEMAT=detMat({vertexColors:true},{a:'corteza',s:1.1,b:'hojas',sb:1.7,k:1,c:.5,sway:[.022,2.4]});BUSHMAT=detMat({vertexColors:true},{a:'hojas2',s:1.3,k:1,c:.5,sway:[.05,.25]});
  const B='#6b4a2e';
- TREE_TYPES.pine=merge([part(new T.CylinderGeometry(.18,.3,3,6),B,0,1.5),part(new T.ConeGeometry(1.9,4.2,7),'#2f5d3a',0,4.6),part(new T.ConeGeometry(1.5,3.4,7),'#356b41',0,6.6),part(new T.ConeGeometry(1,2.6,7),'#3c7548',0,8.4)]);
- TREE_TYPES.broad=merge([part(new T.CylinderGeometry(.25,.42,3.6,6),B,0,1.8),part(new T.IcosahedronGeometry(2.6,0),'#4f8a3a',0,5.6,0,0,0,0,1,.75,1),part(new T.IcosahedronGeometry(1.8,0),'#5a9640',1.4,5,.6),part(new T.IcosahedronGeometry(1.7,0),'#467f35',-1.2,5.3,-.8)]);
- TREE_TYPES.cloud=merge([part(new T.CylinderGeometry(.22,.36,4.6,6),'#56483a',0,2.3),part(new T.IcosahedronGeometry(2.4,0),'#2f6b52',0,6,0,0,0,0,1,.8,1),part(new T.IcosahedronGeometry(1.6,0),'#3a7a5e',.9,7.2,0),part(new T.IcosahedronGeometry(.6,0),'#6f9a5a',.2,2.6,.3)]);
+ TREE_TYPES.pine=merge([part(new T.CylinderGeometry(.18,.3,3,6),B,0,1.5),leaf(part(new T.ConeGeometry(1.9,4.2,7),'#2f5d3a',0,4.6)),leaf(part(new T.ConeGeometry(1.5,3.4,7),'#356b41',0,6.6)),leaf(part(new T.ConeGeometry(1,2.6,7),'#3c7548',0,8.4))]);
+ TREE_TYPES.broad=merge([part(new T.CylinderGeometry(.25,.42,3.6,6),B,0,1.8),leaf(part(new T.IcosahedronGeometry(2.6,1),'#4f8a3a',0,5.6,0,0,0,0,1,.75,1)),leaf(part(new T.IcosahedronGeometry(1.8,1),'#5a9640',1.4,5,.6)),leaf(part(new T.IcosahedronGeometry(1.7,1),'#467f35',-1.2,5.3,-.8))]);
+ TREE_TYPES.cloud=merge([part(new T.CylinderGeometry(.22,.36,4.6,6),'#56483a',0,2.3),leaf(part(new T.IcosahedronGeometry(2.4,1),'#2f6b52',0,6,0,0,0,0,1,.8,1)),leaf(part(new T.IcosahedronGeometry(1.6,1),'#3a7a5e',.9,7.2,0)),leaf(part(new T.IcosahedronGeometry(.6,0),'#6f9a5a',.2,2.6,.3))]);
  const palm=[part(new T.CylinderGeometry(.16,.21,2.1,6),'#8a6a48',0,1),part(new T.CylinderGeometry(.15,.17,2.1,6),'#8a6a48',.15,3,0,0,0,-.08),part(new T.CylinderGeometry(.14,.16,2.1,6),'#8a6a48',.36,5,0,0,0,-.12),part(new T.CylinderGeometry(.13,.15,1.9,6),'#8a6a48',.62,6.9,0,0,0,-.16)];
- for(let k=0;k<7;k++){const g=new T.BoxGeometry(3.3,.08,.7);g.translate(1.65,0,0);g.rotateZ(-.4);g.rotateY(k/7*TAU);g.translate(.75,7.8,0);palm.push([g,'#4f9a3c']);}
+ for(let k=0;k<7;k++){const g=new T.BoxGeometry(3.3,.08,.7);g.translate(1.65,0,0);g.rotateZ(-.4);g.rotateY(k/7*TAU);g.translate(.75,7.8,0);palm.push([g,'#4f9a3c',1]);}
  TREE_TYPES.palm=merge(palm);
  const list={pine:[],broad:[],cloud:[],palm:[]};
  const plant=(x,z,t,s)=>list[t].push({x,z,y:tground(x,z)-.2,s,ry:rnd()*TAU});
@@ -558,7 +623,8 @@ function buildNature(){
  const rocks=[];
  for(let gz=-500;gz<=500;gz+=20)for(let gx=-500;gx<=500;gx+=20){const x=gx+(rnd()-.5)*18,z=gz+(rnd()-.5)*18,h=tground(x,z);if(h<.6||lakeM(x,z)<1.06||nearRiver(x,z,2)||blockedForProps(x,z,2))continue;const sl=slopeAt(x,z);const ch=.1+(sl>.5?.22:0)+(h>70?.15:0);if(rnd()>ch)continue;const big=rnd()<.35;rocks.push({x,z,big,s:big?1.6+rnd()*1.6:.55+rnd()*.35});}
  [[8,4],[-6,10],[12,-6]].forEach(o=>rocks.push({x:SPAWN[0]+o[0],z:SPAWN[1]+o[1],big:false,s:.7}));
- const rg=merge([part(new T.DodecahedronGeometry(1,0),'#8a857b')]),rim=inst(rg,rocks.length);
+ const rg=merge([part(new T.DodecahedronGeometry(1,1),'#8a857b')]);{const p=rg.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),f=1+perlin(x*1.7+3,z*1.7+y*1.3)*.22;p.setXYZ(i,x*f,y*f,z*f);}rg.computeVertexNormals();}
+ const rim=inst(rg,rocks.length,detMat({vertexColors:true},{a:'roca',s:2.2,k:1,c:.3}));
  rocks.forEach((r,i)=>{const p=Object.assign(r,{y:tground(r.x,r.z)-.15*r.s,ry:rnd()*TAU,syr:.7,mesh:rim,i,r:r.s*.8});if(r.big){p.k=null;p.cr=r.s*.85;}else{p.k='rock';p.left=p.max=3;p.resp=0;p.cr=r.s*.6;}setInst(rim,i,p.x,p.y,p.z,p.s,p.ry,p.s*.7);const v=.8+rnd()*.35;rim.setColorAt(i,_c.setRGB(v,v,v*.97));addProp(p);});
  /* maguey and jocote bushes */
  const mags=[],bushes=[];
@@ -570,7 +636,7 @@ function buildNature(){
  const mg=merge(mp);
  const mim=inst(mg,mags.length);
  mags.forEach((m,i)=>{const p=Object.assign(m,{k:'maguey',y:tground(m.x,m.z)-.1,s:.9+rnd()*.5,ry:rnd()*TAU,syr:1,mesh:mim,i,r:.7,left:3,max:3,resp:0});setInst(mim,i,p.x,p.y,p.z,p.s,p.ry);mim.setColorAt(i,_c.setRGB(1,1,1));addProp(p);});
- const bg=merge([part(new T.IcosahedronGeometry(.95,0),'#3f7a33',0,.65,0,0,0,0,1.25,.85,1.25),part(new T.IcosahedronGeometry(.6,0),'#4b8a3a',.55,.8,.3)]);
+ const bg=merge([part(new T.IcosahedronGeometry(.95,1),'#3f7a33',0,.65,0,0,0,0,1.25,.85,1.25),part(new T.IcosahedronGeometry(.6,1),'#4b8a3a',.55,.8,.3)]);
  const bim=inst(bg,bushes.length,BUSHMAT),fim=inst(new T.SphereGeometry(.14,6,4),bushes.length*4,new T.MeshLambertMaterial({color:0xffffff}));
  bushes.forEach((b,i)=>{const p=Object.assign(b,{k:'bush',y:tground(b.x,b.z)-.1,s:.9+rnd()*.3,ry:rnd()*TAU,syr:1,mesh:bim,i,r:1.1,left:4,max:4,resp:0,fruit:[]});setInst(bim,i,p.x,p.y,p.z,p.s,p.ry);bim.setColorAt(i,_c.setRGB(1,1,1));
   for(let k=0;k<4;k++){const a=k/4*TAU+p.ry,fx=p.x+Math.cos(a)*1.05*p.s,fz=p.z+Math.sin(a)*1.05*p.s,fy=p.y+(.55+rnd()*.5)*p.s;p.fruit.push([fx,fy,fz]);setInst(fim,i*4+k,fx,fy,fz,1);fim.setColorAt(i*4+k,_c.set(rnd()<.5?'#e8a21f':'#d9502a'));}p.fim=fim;addProp(p);});
@@ -588,11 +654,11 @@ function shadeForest(){const f=new Float32Array(G*G).fill(1);for(const t of TREE
  for(let k=0;k<G*G;k++)if(f[k]<1){COLS[k*3]*=f[k];COLS[k*3+1]*=f[k]*1.02;COLS[k*3+2]*=f[k];}TERRAIN.geometry.attributes.color.needsUpdate=true;}
 const GRASS={im:null,lx:1e9,lz:1e9};
 function buildGrass(){
- const n=TOUCH?3400:7000,R=TOUCH?24:32,pos=[],col=[],nor=[];
- for(let k=0;k<7;k++){const a=rnd()*TAU,r=rnd()*.28,h=.22+rnd()*.3,w=.03+rnd()*.022,lean=.05+rnd()*.14,bx0=Math.cos(a)*r,bz0=Math.sin(a)*r,px=-Math.sin(a)*w,pz=Math.cos(a)*w;
-  pos.push(bx0-px,0,bz0-pz,bx0+px,0,bz0+pz,bx0+Math.cos(a)*lean,h,bz0+Math.sin(a)*lean);col.push(.55,.6,.5,.55,.6,.5,1.15,1.18,.95);nor.push(0,1,0,0,1,0,0,1,0);}
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
- const im=inst(g,n,swayMat(.22,0,{side:T.DoubleSide}));im.castShadow=false;
+ const n=TOUCH?3000:6000,R=TOUCH?24:32,pos=[],col=[],nor=[],uv=[];
+ for(let k=0;k<3;k++){const a=k/3*Math.PI,c=Math.cos(a)*.3,z=Math.sin(a)*.3,h=.52;
+  pos.push(-c,0,-z, c,0,z, c,h,z, -c,0,-z, c,h,z, -c,h,-z);uv.push(0,0,1,0,1,1,0,0,1,1,0,1);col.push(.62,.66,.6,.62,.66,.6,1.08,1.08,1,.62,.66,.6,1.08,1.08,1,1.08,1.08,1);for(let q=0;q<6;q++)nor.push(0,1,0);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ const im=inst(g,n,swayMat(.22,0,{side:T.DoubleSide,map:TX.hierba,alphaTest:.42}));im.castShadow=false;im.receiveShadow=false;
  GRASS.im=im;GRASS.n=n;GRASS.R=R;GRASS.off=new Float32Array(n*2);GRASS.ry=new Float32Array(n);GRASS.sc=new Float32Array(n);
  for(let i=0;i<n;i++){GRASS.off[i*2]=rnd()*2*R;GRASS.off[i*2+1]=rnd()*2*R;GRASS.ry[i]=rnd()*TAU;GRASS.sc[i]=rnd();setInst(im,i,0,-200,0,.0001);im.setColorAt(i,_c.setRGB(1,1,1));}
  im.visible=false;
@@ -602,7 +668,7 @@ function updateGrass(force){
  const R=GRASS.R,D=2*R;
  for(let i=0;i<GRASS.n;i++){const ox=GRASS.off[i*2],oz=GRASS.off[i*2+1],x=ox+D*Math.round((px-ox)/D),z=oz+D*Math.round((pz-oz)/D);
   const ii=Math.round((x+HALF)/CELL),jj=Math.round((z+HALF)/CELL);let s=0;
-  if(ii>=0&&jj>=0&&ii<G&&jj<G){const k=jj*G+ii;if(GF[k]){s=(1-sstep(.72,1,hyp(x-px,z-pz)/R))*(.6+GRASS.sc[i]*.55);if(s>.05)im.setColorAt(i,_c.setRGB(COLS[k*3]*1.12,COLS[k*3+1]*1.1,COLS[k*3+2]*1.02));}}
+  if(ii>=0&&jj>=0&&ii<G&&jj<G){const k=jj*G+ii;if(GF[k]){s=(1-sstep(.72,1,hyp(x-px,z-pz)/R))*(.6+GRASS.sc[i]*.55);if(s>.05)im.setColorAt(i,_c.setRGB(COLS[k*3]*3.2,COLS[k*3+1]*2.8,COLS[k*3+2]*3.6));}}
   if(s>.05)setInst(im,i,x,tground(x,z)-.04,z,s,GRASS.ry[i]);else setInst(im,i,0,-200,0,.0001);}
  im.instanceMatrix.needsUpdate=true;im.instanceColor.needsUpdate=true;
 }
@@ -612,7 +678,7 @@ function buildViewmodel(){
  scene.add(camera);const g=new T.Group();camera.add(g);VM.g=g;g.visible=false;
  const add=(p,geo,c,x,y,z)=>{const m=new T.Mesh(geo,mat(c));m.position.set(x,y,z);p.add(m);return m;};
  const arm=new T.Group();arm.position.set(.34,-.32,-.46);arm.scale.setScalar(.8);g.add(arm);VM.arm=arm;
- add(arm,new T.BoxGeometry(.12,.12,.46),'#c9733a',0,0,.14);add(arm,new T.BoxGeometry(.11,.1,.14),'#c58c5c',0,.005,-.16);
+ add(arm,new T.BoxGeometry(.11,.11,.4),'#b96e54',0,0,.1);add(arm,new T.BoxGeometry(.1,.09,.13),'#b96e54',0,.005,-.16);add(arm,new T.BoxGeometry(.13,.13,.05),'#1b1b1d',0,0,.31);const sl=new T.Mesh(new T.BoxGeometry(.16,.16,.2),new T.MeshLambertMaterial({map:TX.camisa}));sl.position.set(0,0,.43);arm.add(sl);
  const mk=()=>{const t=new T.Group();t.position.set(0,.02,-.18);arm.add(t);t.visible=false;return t;};
  VM.axe=mk();add(VM.axe,new T.CylinderGeometry(.018,.022,.6,6),WOOD,0,.2,0);add(VM.axe,new T.BoxGeometry(.04,.12,.16),'#a8a49b',0,.44,-.07);
  VM.pick=mk();add(VM.pick,new T.CylinderGeometry(.018,.022,.6,6),WOOD,0,.2,0);const ph=add(VM.pick,new T.BoxGeometry(.035,.05,.42),'#a8a49b',0,.47,0);ph.rotation.x=.12;
@@ -632,15 +698,42 @@ function animateViewmodel(sp,t){
 /* ---------- player model ---------- */
 const PM={};
 function buildPlayer(){
+ /* el personaje de la hoja de referencia: pelo rizado oscuro, barba de candado, camiseta amarilla con cuello y puños negros, pantalón cargo rojo y tenis blanco y negro */
+ const SKIN='#b96e54',HAIR='#3b2c25',BLACK='#1b1b1d';
+ const shirt=new T.MeshLambertMaterial({map:TX.camisa}),pants=new T.MeshLambertMaterial({map:TX.pantalon}),face=new T.MeshLambertMaterial({map:TX.cara});
  const g=new T.Group();scene.add(g);playerModel=g;
- const limb=(x,y,w,h,d,c)=>{const p=new T.Group();p.position.set(x,y,0);g.add(p);const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat(c));m.position.y=-h/2;m.castShadow=true;p.add(m);return p;};
- PM.legL=limb(-.13,.86,.22,.84,.25,'#3d4b3a');PM.legR=limb(.13,.86,.22,.84,.25,'#3d4b3a');
- const add=(geo,c,x,y,z)=>{const m=new T.Mesh(geo,mat(c));m.position.set(x,y,z);m.castShadow=true;g.add(m);return m;};
- add(new T.BoxGeometry(.56,.72,.32),'#c9733a',0,1.22,0);add(new T.SphereGeometry(.17,10,8),'#c58c5c',0,1.74,0);
- add(new T.CylinderGeometry(.33,.33,.04,14),'#d9c48a',0,1.85,0);add(new T.CylinderGeometry(.16,.18,.16,12),'#d9c48a',0,1.94,0);
- add(new T.BoxGeometry(.44,.52,.22),'#5a4632',0,1.22,.27);add(new T.CylinderGeometry(.09,.09,.42,8),'#3c5a3a',0,1.56,.3).rotation.z=Math.PI/2;
- PM.armL=limb(-.37,1.54,.15,.66,.17,'#c9733a');PM.armR=limb(.37,1.54,.15,.66,.17,'#c9733a');
- const tg=new T.Group();tg.position.set(0,-.62,-.12);PM.armR.add(tg);const st=new T.Mesh(new T.CylinderGeometry(.04,.05,.6,6),mat(WOOD));st.rotation.x=Math.PI/2*.6;tg.add(st);
+ const M=c=>typeof c==='string'?mat(c):c;
+ const add=(p,geo,c,x,y,z)=>{const m=new T.Mesh(geo,M(c));m.position.set(x,y,z);m.castShadow=true;p.add(m);return m;};
+ const pivot=(x,y)=>{const p=new T.Group();p.position.set(x,y,0);g.add(p);return p;};
+ /* piernas: pantalón cargo rojo ancho con bolsas, tenis */
+ for(const sd of[-1,1]){const L=pivot(sd*.13,.88);
+  add(L,new T.BoxGeometry(.24,.8,.27),pants,0,-.4,0);
+  add(L,new T.BoxGeometry(.05,.2,.17),'#8e1626',sd*.135,-.38,.01);add(L,new T.BoxGeometry(.055,.04,.18),'#6f1020',sd*.137,-.27,.01);
+  add(L,new T.BoxGeometry(.25,.06,.28),'#a51c2e',0,-.79,0);
+  add(L,new T.BoxGeometry(.25,.13,.36),'#f2f2ee',0,-.83,-.04);add(L,new T.BoxGeometry(.255,.05,.37),'#d9d9d4',0,-.875,-.04);
+  add(L,new T.BoxGeometry(.258,.07,.2),BLACK,0,-.79,.04);add(L,new T.BoxGeometry(.22,.03,.12),BLACK,0,-.765,-.13);
+  if(sd<0)PM.legL=L;else PM.legR=L;}
+ add(g,new T.BoxGeometry(.52,.17,.3),pants,0,.94,0);add(g,new T.BoxGeometry(.53,.04,.31),'#5a0f18',0,1.02,0);
+ /* torso: camiseta amarilla */
+ add(g,new T.BoxGeometry(.54,.58,.3),shirt,0,1.3,0);
+ const col=add(g,new T.TorusGeometry(.105,.026,6,18),BLACK,0,1.585,0);col.rotation.x=Math.PI/2;col.scale.set(1,1.15,1);
+ add(g,new T.CylinderGeometry(.068,.075,.12,10),SKIN,0,1.63,0);
+ /* cabeza: cara tomada de la imagen, pelo rizado */
+ const hd=new T.Group();hd.position.set(0,1.79,0);hd.scale.set(1,1.12,1);g.add(hd);PM.head=hd;
+ add(hd,new T.SphereGeometry(.16,18,14),SKIN,0,0,0);
+ const L=1.45;add(hd,new T.SphereGeometry(.1635,20,14,3*Math.PI/2-L/2,L,.62,1.55),face,0,0,0);
+ add(hd,new T.SphereGeometry(.035,8,6),SKIN,-.158,-.01,.01);add(hd,new T.SphereGeometry(.035,8,6),SKIN,.158,-.01,.01);
+ {const parts=[],N=170;for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),a=i*2.39996,x=Math.cos(a)*r,z=Math.sin(a)*r;
+   const front=z<-.2&&Math.abs(x)<.8;if(front?y<.66:(Math.abs(x)>.7?y<.12:y<-.28))continue;
+   const s=.042+((i*37)%11)/11*.022;parts.push(part(new T.IcosahedronGeometry(s,0),HAIR,x*.163,y*.163+.012,z*.163));}
+  const hm=new T.Mesh(merge(parts),new T.MeshLambertMaterial({vertexColors:true}));hm.castShadow=true;hd.add(hm);}
+ /* brazos: manga amarilla corta, puño negro, brazo de piel, pulsera en la muñeca izquierda */
+ for(const sd of[-1,1]){const A=pivot(sd*.36,1.55);
+  add(A,new T.BoxGeometry(.17,.26,.19),shirt,0,-.11,0);add(A,new T.BoxGeometry(.175,.045,.195),BLACK,0,-.25,0);
+  add(A,new T.BoxGeometry(.12,.38,.13),SKIN,0,-.45,0);add(A,new T.BoxGeometry(.11,.11,.12),SKIN,0,-.69,0);
+  if(sd<0){const br=add(A,new T.TorusGeometry(.078,.016,5,14),'#2a2320',0,-.6,0);br.rotation.x=Math.PI/2;}
+  if(sd<0)PM.armL=A;else PM.armR=A;}
+ const tg=new T.Group();tg.position.set(0,-.66,-.12);PM.armR.add(tg);const st=new T.Mesh(new T.CylinderGeometry(.04,.05,.6,6),mat(WOOD));st.rotation.x=Math.PI/2*.6;tg.add(st);
  torchFlame=new T.Sprite(new T.SpriteMaterial({map:SOFT,color:0xffa53a,transparent:true,depthWrite:false}));torchFlame.scale.set(.5,.7,1);torchFlame.position.set(0,.22,-.22);tg.add(torchFlame);PM.torch=tg;tg.visible=false;
 }
 
@@ -696,7 +789,8 @@ const ICON={
  antorcha:'<rect x="18" y="16" width="4" height="21" rx="2" fill="#7a5230"/><path d="M20 3c6 6 7 10 4 14h-8c-3-4-2-8 4-14z" fill="#f59b2c"/><path d="M20 9c3 3 3 6 1 8h-2c-2-2-2-5 1-8z" fill="#ffe27a"/>',
  fogata:'<path d="M6 33 34 27M6 27l28 6" stroke="#7a5230" stroke-width="4" stroke-linecap="round"/><path d="M20 4c8 8 9 14 5 21H15c-4-7-3-13 5-21z" fill="#f2782c"/><path d="M20 12c4 4 4 8 2 12h-4c-2-4-2-8 2-12z" fill="#ffd35a"/>',
  refugio:'<path d="M3 34 20 7 37 34Z" fill="#b49a5c"/><path d="M15 34 20 22 25 34Z" fill="#3a2a1e"/>'};
-const svg=id=>`<svg viewBox="0 0 40 40" aria-hidden="true">${ICON[id]||''}</svg>`;
+const IMGI={madera:1,piedra:1,jocote:1};
+const svg=id=>IMGI[id]?`<img src="tex/i_${id}.png" alt="">`:`<svg viewBox="0 0 40 40" aria-hidden="true">${ICON[id]||''}</svg>`;
 function give(id,n,quiet){S.inv[id]=cnt(id)+n;S.got[id]=(S.got[id]||0)+n;if(!quiet)toast(`+${n} ${ITEMS[id].n}`,'good');}
 function take(id,n){S.inv[id]=cnt(id)-n;if(S.inv[id]<=0)delete S.inv[id];}
 
@@ -1026,6 +1120,7 @@ function frame(now){
 /* ---------- boot ---------- */
 async function init(){
  resize();applyCfg();
+ $('#load').textContent='Cargando texturas…';await loadTextures();
  await build(m=>$('#load').textContent=m);
  $('#load').hidden=true;$('#mbtns').hidden=false;$('#b-cont').hidden=!store.get('lf-web-save-1');
  requestAnimationFrame(frame);
